@@ -422,10 +422,10 @@ USERS = {
                     {"from": "exec",
                      "brief": "Says the Crunch Garden packaging supplier is running late and asks whether the launch is at risk."},
                     {"from": "user",
-                     "brief": "Says a backup packaging supplier has been contracted, so the launch date is unchanged."},
+                     "brief": "Says a backup supplier has been contracted, so the launch date is unchanged."},
                 ],
                 "questions": [
-                    ("Summarize all conversations about the product launch", ["backup packaging supplier"]),
+                    ("Summarize all conversations about the product launch", ["backup supplier"]),
                 ],
             },
             {
