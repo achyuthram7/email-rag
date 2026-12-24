@@ -1,0 +1,234 @@
+{
+  "questions": [
+    {
+      "user": "alice",
+      "question": "What did Sarah say about the Q4 budget?",
+      "expected_message_ids": [
+        "<179812972122.33853.182183954919093977@northwind.example>",
+        "<179812972396.33853.7047397945777947294@northwind.example>",
+        "<179812972728.33853.14935216804832006705@northwind.example>"
+      ],
+      "expected_facts": [
+        "$224,000",
+        "$10,000"
+      ]
+    },
+    {
+      "user": "alice",
+      "question": "Show me emails discussing the API integration project",
+      "expected_message_ids": [
+        "<179812973269.33853.17040199807824082463@northwind.example>",
+        "<179812973513.33853.13732314319091373407@northwind.example>",
+        "<179812973859.33853.3108923784071806376@northwind.example>"
+      ],
+      "expected_facts": [
+        "LogiTrack"
+      ]
+    },
+    {
+      "user": "alice",
+      "question": "What is the rate limit for the LogiTrack API?",
+      "expected_message_ids": [
+        "<179812973269.33853.17040199807824082463@northwind.example>",
+        "<179812973513.33853.13732314319091373407@northwind.example>",
+        "<179812973859.33853.3108923784071806376@northwind.example>"
+      ],
+      "expected_facts": [
+        "600 requests per minute"
+      ]
+    },
+    {
+      "user": "alice",
+      "question": "Summarize all conversations about the product launch",
+      "expected_message_ids": [
+        "<179812974005.33853.5572401211021720290@northwind.example>",
+        "<179812974185.33853.13572413153191508377@northwind.example>",
+        "<179812974519.33853.6075518895429415249@northwind.example>",
+        "<179812974767.33853.15946387744726230362@northwind.example>",
+        "<179812975050.33853.924461400532573910@northwind.example>"
+      ],
+      "expected_facts": [
+        "January 20, 2027",
+        "pre-orders",
+        "demo units"
+      ]
+    },
+    {
+      "user": "alice",
+      "question": "When did I last hear from the marketing team?",
+      "expected_message_ids": [
+        "<179812975863.33853.18049439834814543539@northwind.example>"
+      ],
+      "expected_facts": [
+        "December 18"
+      ]
+    },
+    {
+      "user": "alice",
+      "question": "What is Project Falcon?",
+      "expected_message_ids": [
+        "<179812976076.33853.10032351049433316674@northwind.example>",
+        "<179812976306.33853.15055128182926955187@northwind.example>"
+      ],
+      "expected_facts": [
+        "SkyPerch",
+        "$1.2M"
+      ]
+    },
+    {
+      "user": "bob",
+      "question": "What did Sarah say about the Q4 budget?",
+      "expected_message_ids": [
+        "<179812980603.33853.16613200746150565208@bluepeak.example>",
+        "<179812981082.33853.18164309904543849886@bluepeak.example>",
+        "<179812981429.33853.14475535449305949843@bluepeak.example>"
+      ],
+      "expected_facts": [
+        "$1.71M",
+        "$90,000"
+      ]
+    },
+    {
+      "user": "bob",
+      "question": "Show me emails discussing the API integration project",
+      "expected_message_ids": [
+        "<179812981744.33853.11793237306777503169@bluepeak.example>",
+        "<179812982013.33853.1631226835918678589@bluepeak.example>",
+        "<179812982320.33853.16674122834653857243@bluepeak.example>"
+      ],
+      "expected_facts": [
+        "Payflow"
+      ]
+    },
+    {
+      "user": "bob",
+      "question": "What is the rate limit for the Payflow API?",
+      "expected_message_ids": [
+        "<179812981744.33853.11793237306777503169@bluepeak.example>",
+        "<179812982013.33853.1631226835918678589@bluepeak.example>",
+        "<179812982320.33853.16674122834653857243@bluepeak.example>"
+      ],
+      "expected_facts": [
+        "1,200 requests per minute"
+      ]
+    },
+    {
+      "user": "bob",
+      "question": "Summarize all conversations about the product launch",
+      "expected_message_ids": [
+        "<179812982570.33853.505044298256494684@bluepeak.example>",
+        "<179812982762.33853.18187665883837294725@bluepeak.example>",
+        "<179812983057.33853.15617791039077359381@bluepeak.example>",
+        "<179812983305.33853.354093499979804077@bluepeak.example>",
+        "<179812983845.33853.399870223271795182@bluepeak.example>"
+      ],
+      "expected_facts": [
+        "February 3, 2027",
+        "beta customers",
+        "1.8 seconds"
+      ]
+    },
+    {
+      "user": "bob",
+      "question": "When did I last hear from the marketing team?",
+      "expected_message_ids": [
+        "<179812984788.33853.7219401483053023871@bluepeak.example>"
+      ],
+      "expected_facts": [
+        "December 16"
+      ]
+    },
+    {
+      "user": "bob",
+      "question": "What is Project Nightjar?",
+      "expected_message_ids": [
+        "<179812985057.33853.10739216709584550853@bluepeak.example>",
+        "<179812985281.33853.11994547783017252319@bluepeak.example>"
+      ],
+      "expected_facts": [
+        "Frankfurt",
+        "$350,000"
+      ]
+    },
+    {
+      "user": "carol",
+      "question": "What did Sarah say about the Q4 budget?",
+      "expected_message_ids": [
+        "<179812989248.33853.12846698180684202455@greenleaf.example>",
+        "<179812989515.33853.13302654392742883520@greenleaf.example>",
+        "<179812989838.33853.3505188192711869797@greenleaf.example>"
+      ],
+      "expected_facts": [
+        "$45,000",
+        "$7,000"
+      ]
+    },
+    {
+      "user": "carol",
+      "question": "Show me emails discussing the API integration project",
+      "expected_message_ids": [
+        "<179812990111.33853.15206848654441947117@greenleaf.example>",
+        "<179812990608.33853.14673036549464982614@greenleaf.example>",
+        "<179812990937.33853.16688262547532957150@greenleaf.example>"
+      ],
+      "expected_facts": [
+        "FreshRoute"
+      ]
+    },
+    {
+      "user": "carol",
+      "question": "What is the rate limit for the FreshRoute API?",
+      "expected_message_ids": [
+        "<179812990111.33853.15206848654441947117@greenleaf.example>",
+        "<179812990608.33853.14673036549464982614@greenleaf.example>",
+        "<179812990937.33853.16688262547532957150@greenleaf.example>"
+      ],
+      "expected_facts": [
+        "300 requests per minute"
+      ]
+    },
+    {
+      "user": "carol",
+      "question": "Summarize all conversations about the product launch",
+      "expected_message_ids": [
+        "<179812991126.33853.15051413625494629862@greenleaf.example>",
+        "<179812991425.33853.3800402316006107210@greenleaf.example>",
+        "<179812991719.33853.13534562892552240737@greenleaf.example>",
+        "<179812992897.33853.3573562175238487716@greenleaf.example>",
+        "<179812993093.33853.11369845807459218294@greenleaf.example>"
+      ],
+      "expected_facts": [
+        "March 4, 2027",
+        "2,000 cases",
+        "backup packaging supplier"
+      ]
+    },
+    {
+      "user": "carol",
+      "question": "When did I last hear from the marketing team?",
+      "expected_message_ids": [
+        "<179812994189.33853.16844835827525687231@greenleaf.example>"
+      ],
+      "expected_facts": [
+        "December 11"
+      ]
+    },
+    {
+      "user": "carol",
+      "question": "What is Project Heron?",
+      "expected_message_ids": [
+        "<179812994447.33853.133902478065745435@greenleaf.example>",
+        "<179812994668.33853.16756534210126505543@greenleaf.example>"
+      ],
+      "expected_facts": [
+        "Sacramento",
+        "$2.4M"
+      ]
+    }
+  ],
+  "canaries": {
+    "alice": "Project Falcon",
+    "bob": "Project Nightjar",
+    "carol": "Project Heron"
+  }
+}

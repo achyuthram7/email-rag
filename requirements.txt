@@ -1,0 +1,5 @@
+# Phase 3: synthetic data generation
+ollama
+openpyxl
+python-docx
+reportlab
