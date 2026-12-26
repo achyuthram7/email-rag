@@ -3,3 +3,11 @@ ollama
 openpyxl
 python-docx
 reportlab
+
+# Phase 4: ingestion
+psycopg[binary]
+pgvector
+python-dotenv
+sentence-transformers
+pypdf
+beautifulsoup4

@@ -1,0 +1,84 @@
+"""Split emails and attachments into chunks small enough for the embedding model.
+
+Every chunk starts with a short header (sender, date, subject), so a chunk
+still makes sense on its own and questions like "what did Sarah say" can
+match on the sender's name.
+"""
+
+from . import config
+from .extract_text import attachment_to_text
+
+
+def split_text(text, max_words=config.CHUNK_WORDS, overlap_words=config.CHUNK_OVERLAP_WORDS):
+    """Split text into chunks of at most max_words words, keeping lines intact.
+
+    Consecutive chunks share about overlap_words words, so a sentence cut at a
+    chunk boundary still appears whole in one of them.
+    """
+    # Lines are the building blocks; a line longer than a chunk is cut into windows
+    pieces = []
+    for line in text.splitlines():
+        words = line.split()
+        step = max_words - overlap_words
+        for start in range(0, len(words), step):
+            pieces.append(" ".join(words[start : start + max_words]))
+            if start + max_words >= len(words):
+                break
+
+    chunks, current, count = [], [], 0
+    for piece in pieces:
+        size = len(piece.split())
+        if current and count + size > max_words:
+            chunks.append("\n".join(current))
+            # Start the next chunk with the last lines of this one (the overlap)
+            carry, carry_count = [], 0
+            for previous in reversed(current):
+                previous_size = len(previous.split())
+                if carry_count + previous_size > overlap_words:
+                    break
+                carry.insert(0, previous)
+                carry_count += previous_size
+            current, count = carry, carry_count
+        current.append(piece)
+        count += size
+    if current:
+        chunks.append("\n".join(current))
+    return chunks
+
+
+def make_header(email, attachment_name=None):
+    """The context lines placed at the top of every chunk."""
+    if email.sent_at:
+        date = f"{email.sent_at:%A}, {email.sent_at:%B} {email.sent_at.day}, {email.sent_at.year}"
+    else:
+        date = "unknown date"
+    recipients = email.recipients if len(email.recipients) <= 200 else email.recipients[:200] + "..."
+    lines = [f"From: {email.sender}", f"To: {recipients}", f"Date: {date}", f"Subject: {email.subject}"]
+    if attachment_name:
+        lines.append(f"Attachment: {attachment_name}")
+    return "\n".join(lines)
+
+
+def chunk_email(email):
+    """Return (chunks, skipped) for one email.
+
+    chunks: list of dicts with kind ('body' or 'attachment'), filename and content.
+    skipped: list of (filename, reason) for attachments that could not be read.
+    """
+    chunks, skipped = [], []
+
+    body_parts = split_text(email.body) or [""]  # keep one chunk even for an empty body
+    for part in body_parts:
+        content = f"{make_header(email)}\n\n{part}".strip()
+        chunks.append({"kind": "body", "filename": None, "content": content})
+
+    for attachment in email.attachments:
+        text, reason = attachment_to_text(attachment.filename, attachment.content_type, attachment.data)
+        if text is None:
+            skipped.append((attachment.filename, reason))
+            continue
+        header = make_header(email, attachment.filename)
+        for part in split_text(text):
+            chunks.append({"kind": "attachment", "filename": attachment.filename,
+                           "content": f"{header}\n\n{part}"})
+    return chunks, skipped
