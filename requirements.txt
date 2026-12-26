@@ -11,3 +11,6 @@ python-dotenv
 sentence-transformers
 pypdf
 beautifulsoup4
+
+# Phase 5: retrieval and answering
+rank-bm25

@@ -34,6 +34,28 @@ QUERY_INSTRUCTION = "Represent this sentence for searching relevant passages: "
 CHUNK_WORDS = 250
 CHUNK_OVERLAP_WORDS = 40
 
+# Reranker: a small cross-encoder that rescores the best search results by
+# reading the question and each chunk together. MiniLM is about 90 MB, which
+# leaves almost all GPU memory to Mistral.
+RERANK_MODEL = os.getenv("RERANK_MODEL", "cross-encoder/ms-marco-MiniLM-L-6-v2")
+RERANK_DEVICE = os.getenv("RERANK_DEVICE", "cuda")  # falls back to cpu if no GPU
+
+# Local LLM served by Ollama. 8192 tokens leaves room for the sources,
+# the instructions and the answer.
+LLM_MODEL = os.getenv("LLM_MODEL", "mistral")
+LLM_CONTEXT_TOKENS = int(os.getenv("LLM_CONTEXT_TOKENS", "8192"))
+
+# Retrieval: how many results each search method returns before fusion, how
+# many sources the LLM gets for each kind of question, and a cap on the
+# total size of those sources (3,500 words is roughly 4,700 tokens).
+SEARCH_CANDIDATES = 20
+SOURCES_PER_INTENT = {"answer": 5, "list": 8, "latest": 3, "summarize": 12}
+CONTEXT_WORD_BUDGET = 3500
+
+# Sources the reranker rates below this relevance (0 to 1) are dropped, so an
+# unrelated question gets "not found" instead of an answer built on noise.
+RERANK_MIN_SCORE = float(os.getenv("RERANK_MIN_SCORE", "0.01"))
+
 # Links for emails that only exist locally (not in Gmail) point to this app.
 APP_BASE_URL = os.getenv("APP_BASE_URL", "http://localhost:8000")
 

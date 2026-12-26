@@ -30,3 +30,20 @@ def embed_passages(texts, batch_size=32):
 def embed_query(text):
     """Embed a search question, with the instruction prefix bge models expect."""
     return get_model().encode(config.QUERY_INSTRUCTION + text, normalize_embeddings=True)
+
+
+@lru_cache(maxsize=1)
+def get_reranker():
+    """Load the cross-encoder reranker once and reuse it."""
+    import torch
+    from sentence_transformers import CrossEncoder
+
+    device = config.RERANK_DEVICE if torch.cuda.is_available() else "cpu"
+    return CrossEncoder(config.RERANK_MODEL, device=device)
+
+
+def rerank(question, texts):
+    """Score how well each text answers the question (higher is better)."""
+    if not texts:
+        return []
+    return get_reranker().predict([(question, text) for text in texts], show_progress_bar=False)
