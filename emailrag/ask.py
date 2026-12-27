@@ -20,19 +20,7 @@ from datetime import datetime, timezone
 from . import config, db
 from .answering import answer_question
 from .embeddings import embed_query, get_model, get_reranker, rerank
-
-
-def short_date(moment):
-    """A date in local time, e.g. 'Mon Oct 5, 2026' (the database returns UTC)."""
-    if not moment:
-        return "unknown date"
-    moment = moment.astimezone()
-    return f"{moment:%a} {moment:%b} {moment.day}, {moment.year}"
-
-
-def sender_name(sender):
-    """'Sarah Chen <sarah.chen@x.example>' -> 'Sarah Chen'"""
-    return sender.split("<")[0].strip().strip('"') or sender
+from .formatting import sender_name, short_date
 
 
 def print_result(result, debug):

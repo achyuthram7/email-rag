@@ -22,6 +22,15 @@ APP_DB_PASSWORD = os.getenv("APP_DB_PASSWORD")
 if not APP_DB_PASSWORD:
     raise RuntimeError("APP_DB_PASSWORD is missing. Add it to the .env file in the project folder.")
 
+# The admin account is used only by admin tools (managing users, the
+# isolation test), never by the app itself.
+ADMIN_DB_USER = os.getenv("ADMIN_DB_USER", "postgres")
+ADMIN_DB_PASSWORD = os.getenv("POSTGRES_PASSWORD")
+
+# Signs the web login cookie. Set it in .env so logins survive a restart;
+# without it, a random key is used and everyone is logged out on restart.
+SESSION_SECRET = os.getenv("SESSION_SECRET") or os.urandom(32).hex()
+
 # Embeddings: bge-base produces 768 numbers per text, matching vector(768)
 # in the database schema. Queries get an instruction prefix; stored passages
 # do not, as the model's authors recommend.

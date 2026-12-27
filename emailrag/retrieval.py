@@ -200,6 +200,13 @@ def search(conn, user_id, query, question, filters, timings):
             if score >= config.RERANK_MIN_SCORE]
 
 
+def sender_exists(conn, user_id, sender):
+    """True if any of this user's emails come from a sender matching the text."""
+    with db.user_transaction(conn, user_id):
+        row = conn.execute("SELECT 1 FROM emails WHERE sender ILIKE %s LIMIT 1", (f"%{sender}%",)).fetchone()
+    return row is not None
+
+
 def latest_emails(conn, user_id, filters, limit):
     """The most recent emails matching the filters, newest first (one chunk each).
 

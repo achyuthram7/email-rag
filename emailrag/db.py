@@ -27,6 +27,21 @@ def connect():
     return conn
 
 
+def connect_admin():
+    """Open a connection as the database admin. Only for admin tools: it
+    bypasses row-level security, so the app itself never uses it."""
+    if not config.ADMIN_DB_PASSWORD:
+        raise RuntimeError("POSTGRES_PASSWORD is missing from .env; admin tools need it.")
+    return psycopg.connect(
+        host=config.DB_HOST,
+        port=config.DB_PORT,
+        dbname=config.DB_NAME,
+        user=config.ADMIN_DB_USER,
+        password=config.ADMIN_DB_PASSWORD,
+        autocommit=True,
+    )
+
+
 @contextmanager
 def user_transaction(conn, user_id):
     """Run a block of queries as one user.
@@ -43,3 +58,9 @@ def user_exists(conn, user_id):
     """True if the user is registered in the users table."""
     row = conn.execute("SELECT 1 FROM users WHERE user_id = %s", (user_id,)).fetchone()
     return row is not None
+
+
+def password_hash(conn, user_id):
+    """The stored password hash for a user (None if the user or password is missing)."""
+    row = conn.execute("SELECT password_hash FROM users WHERE user_id = %s", (user_id,)).fetchone()
+    return row[0] if row else None

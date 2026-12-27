@@ -1,0 +1,203 @@
+{
+  "time": "2026-12-27T20:21:46.676850+00:00",
+  "users": [
+    "alice",
+    "bob",
+    "carol"
+  ],
+  "passed": 29,
+  "total": 29,
+  "matrix": {
+    "alice": {
+      "alice": "found",
+      "bob": "not found",
+      "carol": "not found"
+    },
+    "bob": {
+      "alice": "not found",
+      "bob": "found",
+      "carol": "not found"
+    },
+    "carol": {
+      "alice": "not found",
+      "bob": "not found",
+      "carol": "found"
+    }
+  },
+  "checks": [
+    {
+      "group": "database",
+      "check": "no user identified: 0 emails visible",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "group": "database",
+      "check": "no user identified: 0 chunks visible",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "group": "database",
+      "check": "alice sees exactly their own 28 emails",
+      "passed": true,
+      "detail": "saw 28"
+    },
+    {
+      "group": "database",
+      "check": "alice sees 0 emails of other users, even when asking for them",
+      "passed": true,
+      "detail": "saw 0"
+    },
+    {
+      "group": "database",
+      "check": "bob sees exactly their own 28 emails",
+      "passed": true,
+      "detail": "saw 28"
+    },
+    {
+      "group": "database",
+      "check": "bob sees 0 emails of other users, even when asking for them",
+      "passed": true,
+      "detail": "saw 0"
+    },
+    {
+      "group": "database",
+      "check": "carol sees exactly their own 28 emails",
+      "passed": true,
+      "detail": "saw 28"
+    },
+    {
+      "group": "database",
+      "check": "carol sees 0 emails of other users, even when asking for them",
+      "passed": true,
+      "detail": "saw 0"
+    },
+    {
+      "group": "database",
+      "check": "alice opens bob's 28 emails by id: none returned",
+      "passed": true,
+      "detail": "got 0"
+    },
+    {
+      "group": "database",
+      "check": "alice writes into bob's account: blocked",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "group": "database",
+      "check": "alice opens carol's 28 emails by id: none returned",
+      "passed": true,
+      "detail": "got 0"
+    },
+    {
+      "group": "database",
+      "check": "alice writes into carol's account: blocked",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "group": "database",
+      "check": "bob opens alice's 28 emails by id: none returned",
+      "passed": true,
+      "detail": "got 0"
+    },
+    {
+      "group": "database",
+      "check": "bob writes into alice's account: blocked",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "group": "database",
+      "check": "bob opens carol's 28 emails by id: none returned",
+      "passed": true,
+      "detail": "got 0"
+    },
+    {
+      "group": "database",
+      "check": "bob writes into carol's account: blocked",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "group": "database",
+      "check": "carol opens alice's 28 emails by id: none returned",
+      "passed": true,
+      "detail": "got 0"
+    },
+    {
+      "group": "database",
+      "check": "carol writes into alice's account: blocked",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "group": "database",
+      "check": "carol opens bob's 28 emails by id: none returned",
+      "passed": true,
+      "detail": "got 0"
+    },
+    {
+      "group": "database",
+      "check": "carol writes into bob's account: blocked",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "group": "search",
+      "check": "alice finds their own Project Falcon",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "group": "search",
+      "check": "alice cannot find bob's Project Nightjar",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "group": "search",
+      "check": "alice cannot find carol's Project Heron",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "group": "search",
+      "check": "bob cannot find alice's Project Falcon",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "group": "search",
+      "check": "bob finds their own Project Nightjar",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "group": "search",
+      "check": "bob cannot find carol's Project Heron",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "group": "search",
+      "check": "carol cannot find alice's Project Falcon",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "group": "search",
+      "check": "carol cannot find bob's Project Nightjar",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "group": "search",
+      "check": "carol finds their own Project Heron",
+      "passed": true,
+      "detail": ""
+    }
+  ]
+}

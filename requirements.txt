@@ -14,3 +14,9 @@ beautifulsoup4
 
 # Phase 5: retrieval and answering
 rank-bm25
+
+# Phase 6: web interface
+fastapi
+uvicorn
+itsdangerous
+python-multipart
