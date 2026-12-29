@@ -1,0 +1,750 @@
+{
+  "tag": "final",
+  "time": "2026-12-29T09:16:28.042910+00:00",
+  "config": {
+    "llm_model": "mistral",
+    "embedding_model": "BAAI/bge-base-en-v1.5",
+    "rerank_model": "cross-encoder/ms-marco-MiniLM-L-6-v2",
+    "rerank_min_score": 0.01,
+    "llm_context_tokens": 8192
+  },
+  "model_load_seconds": 41.771513971005334,
+  "embedding_benchmark": {
+    "chunks": 640,
+    "seconds": 4.283416368998587,
+    "chunks_per_second": 149.4134459194833,
+    "mean_words_per_chunk": 98.6421875
+  },
+  "retrieval_benchmark": {
+    "semantic_seconds": {
+      "p50": 0.03208207100396976,
+      "p95": 0.04458461700414773,
+      "mean": 0.035059612203676135
+    },
+    "bm25_seconds": {
+      "p50": 0.002864002002752386,
+      "p95": 0.004321076994528994,
+      "mean": 0.003406559388235177
+    },
+    "rerank_seconds": {
+      "p50": 0.04050087500945665,
+      "p95": 0.0503067999961786,
+      "mean": 0.0408616503700614
+    },
+    "total_seconds": {
+      "p50": 0.07645232199865859,
+      "p95": 0.08900860200810712,
+      "mean": 0.07944016844380207
+    }
+  },
+  "retrieval_repeats": 3,
+  "summary": {
+    "questions": 18,
+    "retrieval_hit_rate": 1,
+    "retrieval_recall": 0.9629629629629629,
+    "fact_score": 0.9166666666666666,
+    "fully_correct": 0.8333333333333334,
+    "planner_accuracy": 1.0,
+    "by_intent": {
+      "answer": {
+        "questions": 9,
+        "retrieval_recall": 0.9259259259259259,
+        "fact_score": 0.8333333333333334
+      },
+      "list": {
+        "questions": 3,
+        "retrieval_recall": 1.0,
+        "fact_score": 1.0
+      },
+      "latest": {
+        "questions": 3,
+        "retrieval_recall": 1.0,
+        "fact_score": 1.0
+      },
+      "summarize": {
+        "questions": 3,
+        "retrieval_recall": 1.0,
+        "fact_score": 1.0
+      }
+    },
+    "latency": {
+      "plan_seconds": {
+        "p50": 0.9397103949886514,
+        "p95": 1.7211902090057265,
+        "mean": 1.2086587309984478
+      },
+      "retrieval_seconds": {
+        "p50": 0.07660154798941221,
+        "p95": 0.10156633400765713,
+        "mean": 0.07065576950117247
+      },
+      "generation_seconds": {
+        "p50": 1.4233956870011752,
+        "p95": 8.545334119000472,
+        "mean": 2.621534879666999
+      },
+      "total_seconds": {
+        "p50": 2.9639771329966607,
+        "p95": 9.451846640004078,
+        "mean": 3.9028198235569613
+      }
+    },
+    "tokens_per_second": 47.7374413456636
+  },
+  "results": [
+    {
+      "user": "alice",
+      "question": "What did Sarah say about the Q4 budget?",
+      "expected_intent": "answer",
+      "planned_intent": "answer",
+      "retrieval_hit": true,
+      "retrieval_recall": 1.0,
+      "sources": 3,
+      "expected_facts": [
+        "$224,000",
+        "$10,000"
+      ],
+      "found_facts": [
+        "$224,000"
+      ],
+      "fact_score": 0.5,
+      "answer": "Sarah said that the draft Q4 budget for the product team was $240,000, but it was running 12% over the allocated budget for launch events. She asked Alice to find $15,000 in cuts by Friday to help them stay within their budget. After the proposed budget adjustments, the final Q4 budget stood at $224,000, which was approved by the CFO.",
+      "timings": {
+        "plan_seconds": 0.9527856649947353,
+        "semantic_seconds": 0.03750541800400242,
+        "bm25_seconds": 0.00256149799679406,
+        "rerank_seconds": 0.028231313001015224,
+        "candidates": 3,
+        "best_rerank_score": 0.9935892027563517,
+        "retrieval_seconds": 0.06842194400087465,
+        "generation_seconds": 2.0483756079920568,
+        "total_seconds": 3.0736096640030155
+      },
+      "generation": {
+        "seconds": 2.0483756079920568,
+        "model_load_seconds": 0.007612122,
+        "prompt_tokens": 733,
+        "prompt_seconds": 0.027348,
+        "output_tokens": 94,
+        "tokens_per_second": 48.855380796509024
+      }
+    },
+    {
+      "user": "alice",
+      "question": "Show me emails discussing the API integration project",
+      "expected_intent": "list",
+      "planned_intent": "list",
+      "retrieval_hit": true,
+      "retrieval_recall": 1.0,
+      "sources": 3,
+      "expected_facts": [
+        "LogiTrack"
+      ],
+      "found_facts": [
+        "LogiTrack"
+      ],
+      "fact_score": 1.0,
+      "answer": "Found 3 relevant emails:\n- Tue Oct 20, 2026 | Raj Patel | LogiTrack API integration kickoff: Announces the start of the LogiTrack API integration project [1]\n- Tue Oct 20, 2026 | Alice Morgan | Re: LogiTrack API integration kickoff: Asks about potential rate limit issues during holiday shipping peak [2]\n- Wed Oct 21, 2026 | Raj Patel | Re: LogiTrack API integration kickoff: Addresses rate limit concerns and confirms early completion of prototype [3]",
+      "timings": {
+        "plan_seconds": 0.8267517470085295,
+        "semantic_seconds": 0.037308809987735,
+        "bm25_seconds": 0.0029625309980474412,
+        "rerank_seconds": 0.035597597001469694,
+        "candidates": 20,
+        "best_rerank_score": 0.9989749277579938,
+        "retrieval_seconds": 0.07606281100015622,
+        "generation_seconds": 2.7145170900039375,
+        "total_seconds": 3.6179269180138363
+      },
+      "generation": {
+        "seconds": 2.7145170900039375,
+        "model_load_seconds": 0.006641326,
+        "prompt_tokens": 679,
+        "prompt_seconds": 0.274877,
+        "output_tokens": 109,
+        "tokens_per_second": 46.24930838190218
+      }
+    },
+    {
+      "user": "alice",
+      "question": "What is the rate limit for the LogiTrack API?",
+      "expected_intent": "answer",
+      "planned_intent": "answer",
+      "retrieval_hit": true,
+      "retrieval_recall": 1.0,
+      "sources": 3,
+      "expected_facts": [
+        "600 requests per minute"
+      ],
+      "found_facts": [
+        "600 requests per minute"
+      ],
+      "fact_score": 1.0,
+      "answer": "The rate limit for the LogiTrack API is 600 requests per minute per client, as stated in Source [1].",
+      "timings": {
+        "plan_seconds": 0.9501583759993082,
+        "semantic_seconds": 0.0354743520001648,
+        "bm25_seconds": 0.0031841399904806167,
+        "rerank_seconds": 0.038611652998952195,
+        "candidates": 20,
+        "best_rerank_score": 0.9912004772278602,
+        "retrieval_seconds": 0.0774236550059868,
+        "generation_seconds": 0.9023413889954099,
+        "total_seconds": 1.9343618720013183
+      },
+      "generation": {
+        "seconds": 0.9023413889954099,
+        "model_load_seconds": 0.004433632,
+        "prompt_tokens": 742,
+        "prompt_seconds": 0.25923,
+        "output_tokens": 28,
+        "tokens_per_second": 47.1247982469575
+      }
+    },
+    {
+      "user": "alice",
+      "question": "Summarize all conversations about the product launch",
+      "expected_intent": "summarize",
+      "planned_intent": "summarize",
+      "retrieval_hit": true,
+      "retrieval_recall": 1.0,
+      "sources": 16,
+      "expected_facts": [
+        "January 20, 2027",
+        "pre-orders",
+        "demo units"
+      ],
+      "found_facts": [
+        "January 20, 2027",
+        "pre-orders",
+        "demo units"
+      ],
+      "fact_score": 1.0,
+      "answer": "In the given emails, there are two main conversations related to product launches: the Q4 budget review for a product team's launch events and the Atlas X2 launch plan.\n\n1. Q4 Budget Review (October 5 - October 6, 2026)\n   - Sarah Chen, the product team's manager, shared a draft Q4 budget with Alice Morgan, which totaled $240,000. The launch events were running 12% over the allocated budget, and Sarah asked Alice to find $15,000 in cuts by the following Friday. Alice found $10,000 in cuts from the launch events and suggested moving the trade show booth to Q1, saving an additional $6,000. The revised budget was approved by the CFO, with the final Q4 budget standing at $224,000.\n\n2. Atlas X2 Launch Plan (November 16 - December 4, 2026)\n   - Emily Watson shared the Atlas X2 launch plan with Alice, which included a press event in Boston on January 20, 2027. Alice expressed concern about the pre-order page not being live before the event. Emily confirmed that pre-orders would open one week prior, on January 13, 2027. Later, Daniel Brooks informed Alice about a one-week delay in the delivery of Atlas X2 demo units, potentially impacting the planned launch date. Alice proposed using two prototype units for the press demo instead, which Daniel agreed to.",
+      "timings": {
+        "plan_seconds": 0.9382088989950716,
+        "semantic_seconds": 0.030458212000667118,
+        "bm25_seconds": 0.0028401610034052283,
+        "rerank_seconds": 0.03470958300749771,
+        "candidates": 20,
+        "best_rerank_score": 0.7752795700609784,
+        "retrieval_seconds": 0.07660154798941221,
+        "generation_seconds": 8.857032986998092,
+        "total_seconds": 9.872072004989604
+      },
+      "generation": {
+        "seconds": 8.857032986998092,
+        "model_load_seconds": 0.006306798,
+        "prompt_tokens": 3213,
+        "prompt_seconds": 1.127366,
+        "output_tokens": 349,
+        "tokens_per_second": 45.90941821848832
+      }
+    },
+    {
+      "user": "alice",
+      "question": "When did I last hear from the marketing team?",
+      "expected_intent": "latest",
+      "planned_intent": "latest",
+      "retrieval_hit": true,
+      "retrieval_recall": 1.0,
+      "sources": 3,
+      "expected_facts": [
+        "December 18"
+      ],
+      "found_facts": [
+        "December 18"
+      ],
+      "fact_score": 1.0,
+      "answer": "The most recent email from the Northwind Marketing Team arrived on December 18, 2026, and it was about the final cut of the Atlas X2 launch video for review.",
+      "timings": {
+        "plan_seconds": 4.0796123489999445,
+        "retrieval_seconds": 0.006304119000560604,
+        "generation_seconds": 1.1722245310083963,
+        "total_seconds": 5.262472536996938
+      },
+      "generation": {
+        "seconds": 1.1722245310083963,
+        "model_load_seconds": 0.00278894,
+        "prompt_tokens": 765,
+        "prompt_seconds": 0.250364,
+        "output_tokens": 42,
+        "tokens_per_second": 48.12440847081255
+      }
+    },
+    {
+      "user": "alice",
+      "question": "What is Project Falcon?",
+      "expected_intent": "answer",
+      "planned_intent": "answer",
+      "retrieval_hit": true,
+      "retrieval_recall": 1.0,
+      "sources": 2,
+      "expected_facts": [
+        "SkyPerch",
+        "$1.2M"
+      ],
+      "found_facts": [
+        "SkyPerch"
+      ],
+      "fact_score": 0.5,
+      "answer": "Project Falcon is a confidential project that involves Northwind Robotics planning to acquire a drone startup called SkyPerch, as stated in the email from Daniel Brooks on November 25, 2026.",
+      "timings": {
+        "plan_seconds": 1.0216802049981197,
+        "semantic_seconds": 0.051015466000535525,
+        "bm25_seconds": 0.0027723460079869255,
+        "rerank_seconds": 0.047637451003538445,
+        "candidates": 23,
+        "best_rerank_score": 0.9800080666110204,
+        "retrieval_seconds": 0.10156633400765713,
+        "generation_seconds": 1.213866678008344,
+        "total_seconds": 2.3372712589916773
+      },
+      "generation": {
+        "seconds": 1.213866678008344,
+        "model_load_seconds": 0.00407278,
+        "prompt_tokens": 506,
+        "prompt_seconds": 0.16947,
+        "output_tokens": 48,
+        "tokens_per_second": 48.22724678685969
+      }
+    },
+    {
+      "user": "bob",
+      "question": "What did Sarah say about the Q4 budget?",
+      "expected_intent": "answer",
+      "planned_intent": "answer",
+      "retrieval_hit": true,
+      "retrieval_recall": 1.0,
+      "sources": 3,
+      "expected_facts": [
+        "$1.71M",
+        "$90,000"
+      ],
+      "found_facts": [
+        "$1.71M"
+      ],
+      "fact_score": 0.5,
+      "answer": "Sarah approved a revised Q4 engineering budget of $1.71M, which is a reduction from the initial budget of $1.8M. This reduction was made to address an initial 20% overspend on cloud costs. [1]",
+      "timings": {
+        "plan_seconds": 0.9183387910015881,
+        "semantic_seconds": 0.03836275600770023,
+        "bm25_seconds": 0.0038201300048967823,
+        "rerank_seconds": 0.02625191600236576,
+        "candidates": 3,
+        "best_rerank_score": 0.9927297097493342,
+        "retrieval_seconds": 0.0685672079998767,
+        "generation_seconds": 1.4233956870011752,
+        "total_seconds": 2.4144838270003675
+      },
+      "generation": {
+        "seconds": 1.4233956870011752,
+        "model_load_seconds": 0.002371295,
+        "prompt_tokens": 791,
+        "prompt_seconds": 0.247154,
+        "output_tokens": 54,
+        "tokens_per_second": 48.5584873491652
+      }
+    },
+    {
+      "user": "bob",
+      "question": "Show me emails discussing the API integration project",
+      "expected_intent": "list",
+      "planned_intent": "list",
+      "retrieval_hit": true,
+      "retrieval_recall": 1.0,
+      "sources": 8,
+      "expected_facts": [
+        "Payflow"
+      ],
+      "found_facts": [
+        "Payflow"
+      ],
+      "fact_score": 1.0,
+      "answer": "Found 3 relevant emails:\n- Wed Oct 14, 2026 | Mei Lin | Payflow API v3 migration: Discusses the upcoming migration from Payflow API v2 to v3 [3]\n- Wed Oct 14, 2026 | Bob Alvarez | Re: Payflow API v3 migration: Proposes a meeting to discuss the Payflow API v3 migration [4]\n- Thu Oct 15, 2026 | Mei Lin | Re: Payflow API v3 migration: Proposes a new cutover date for the Payflow API v3 migration [5]",
+      "timings": {
+        "plan_seconds": 0.8296010409976589,
+        "semantic_seconds": 0.03570111800218001,
+        "bm25_seconds": 0.002839047010638751,
+        "rerank_seconds": 0.03564289500354789,
+        "candidates": 20,
+        "best_rerank_score": 0.0002179000213538086,
+        "retrieval_seconds": 0.1565512389934156,
+        "generation_seconds": 3.217329677005182,
+        "total_seconds": 4.203741289005848
+      },
+      "generation": {
+        "seconds": 3.217329677005182,
+        "model_load_seconds": 0.002270186,
+        "prompt_tokens": 1733,
+        "prompt_seconds": 0.595668,
+        "output_tokens": 114,
+        "tokens_per_second": 44.42764334735012
+      }
+    },
+    {
+      "user": "bob",
+      "question": "What is the rate limit for the Payflow API?",
+      "expected_intent": "answer",
+      "planned_intent": "answer",
+      "retrieval_hit": true,
+      "retrieval_recall": 0.3333333333333333,
+      "sources": 1,
+      "expected_facts": [
+        "1,200 requests per minute"
+      ],
+      "found_facts": [
+        "1,200 requests per minute"
+      ],
+      "fact_score": 1.0,
+      "answer": "The rate limit for the Payflow API is 1,200 requests per minute, as stated in the migration notes from October 14, 2026 [1].",
+      "timings": {
+        "plan_seconds": 1.2109980459936196,
+        "semantic_seconds": 0.04255091700179037,
+        "bm25_seconds": 0.0030651260021841154,
+        "rerank_seconds": 0.04065025500312913,
+        "candidates": 20,
+        "best_rerank_score": 0.959204432330501,
+        "retrieval_seconds": 0.08639101100561675,
+        "generation_seconds": 0.9758178320043953,
+        "total_seconds": 2.2733473090047482
+      },
+      "generation": {
+        "seconds": 0.9758178320043953,
+        "model_load_seconds": 0.003587432,
+        "prompt_tokens": 356,
+        "prompt_seconds": 0.126084,
+        "output_tokens": 40,
+        "tokens_per_second": 49.11627541460276
+      }
+    },
+    {
+      "user": "bob",
+      "question": "Summarize all conversations about the product launch",
+      "expected_intent": "summarize",
+      "planned_intent": "summarize",
+      "retrieval_hit": true,
+      "retrieval_recall": 1.0,
+      "sources": 8,
+      "expected_facts": [
+        "February 3, 2027",
+        "beta customers",
+        "1.8 seconds"
+      ],
+      "found_facts": [
+        "February 3, 2027",
+        "beta customers",
+        "1.8 seconds"
+      ],
+      "fact_score": 1.0,
+      "answer": "The conversations revolve around the launch of Bluepeak Insights 2.0. On November 10, 2026, the Bluepeak Marketing Team requested Bob Alvarez to provide screenshots for the Insights 2.0 launch blog post, aiming to publish it by November 24 [1].\n\nOn November 18, 2026, Jordan Blake shared the launch plan for Insights 2.0, which included a launch date of February 3, 2027, a live webinar at 11:00 AM Eastern, and a pricing of $49 per user per month. The goal was to achieve 1,000 trial signups in the first month, with Jordan Blake as the owner [2][3].\n\nIn response to Jordan's email, Bob Alvarez asked if beta customers would get early access before the launch on February 3, 2027. Jordan confirmed that beta customers would get access on January 27, 2027, a week before the official launch [4][5].\n\nOn December 7, 2026, Tom Reyes expressed concerns about the dashboard load times of Insights 2.0 and requested a performance review. Bob Alvarez reported that after implementing caching, they managed to significantly reduce the dashboard load times, improving from 4.2 seconds to 1.8 seconds [6][7].\n\nFinally, on December 16, 2026, the Bluepeak Marketing Team requested Bob Alvarez to review the Insights 2.0 launch webinar script, asking for his feedback by December 21 [8].",
+      "timings": {
+        "plan_seconds": 0.8288791200029664,
+        "semantic_seconds": 0.03411784399941098,
+        "bm25_seconds": 0.003385766001883894,
+        "rerank_seconds": 0.034752970008412376,
+        "candidates": 20,
+        "best_rerank_score": 0.2960865552284001,
+        "retrieval_seconds": 0.07748829000047408,
+        "generation_seconds": 8.545334119000472,
+        "total_seconds": 9.451846640004078
+      },
+      "generation": {
+        "seconds": 8.545334119000472,
+        "model_load_seconds": 0.003104859,
+        "prompt_tokens": 1765,
+        "prompt_seconds": 0.551221,
+        "output_tokens": 370,
+        "tokens_per_second": 46.65524747960787
+      }
+    },
+    {
+      "user": "bob",
+      "question": "When did I last hear from the marketing team?",
+      "expected_intent": "latest",
+      "planned_intent": "latest",
+      "retrieval_hit": true,
+      "retrieval_recall": 1.0,
+      "sources": 3,
+      "expected_facts": [
+        "December 16"
+      ],
+      "found_facts": [
+        "December 16"
+      ],
+      "fact_score": 1.0,
+      "answer": "The most recent email from the Bluepeak Marketing Team arrived on December 16, 2026, and it was about a request to review the Insights 2.0 launch webinar script. [1]",
+      "timings": {
+        "plan_seconds": 1.6432081969978753,
+        "retrieval_seconds": 0.004896480008028448,
+        "generation_seconds": 1.3108931189926807,
+        "total_seconds": 2.9639771329966607
+      },
+      "generation": {
+        "seconds": 1.3108931189926807,
+        "model_load_seconds": 0.002506459,
+        "prompt_tokens": 836,
+        "prompt_seconds": 0.281339,
+        "output_tokens": 48,
+        "tokens_per_second": 48.42395169710818
+      }
+    },
+    {
+      "user": "bob",
+      "question": "What is Project Nightjar?",
+      "expected_intent": "answer",
+      "planned_intent": "answer",
+      "retrieval_hit": true,
+      "retrieval_recall": 1.0,
+      "sources": 2,
+      "expected_facts": [
+        "Frankfurt",
+        "$350,000"
+      ],
+      "found_facts": [
+        "Frankfurt",
+        "$350,000"
+      ],
+      "fact_score": 1.0,
+      "answer": "Project Nightjar is a significant initiative that involves relocating all of the servers from the Dallas data center to Frankfurt, with the aim of serving EU customers more efficiently. The timeline for this project is set for completion by March 2027, and a budget of $350,000 has been allocated for it. [1]",
+      "timings": {
+        "plan_seconds": 0.8155520709988195,
+        "semantic_seconds": 0.040990820998558775,
+        "bm25_seconds": 0.002759032999165356,
+        "rerank_seconds": 0.03657203599868808,
+        "candidates": 20,
+        "best_rerank_score": 0.9974579605446249,
+        "retrieval_seconds": 0.08047229700605385,
+        "generation_seconds": 1.78544984900509,
+        "total_seconds": 2.6816958370036446
+      },
+      "generation": {
+        "seconds": 1.78544984900509,
+        "model_load_seconds": 0.003136185,
+        "prompt_tokens": 533,
+        "prompt_seconds": 0.208363,
+        "output_tokens": 74,
+        "tokens_per_second": 48.221223333337676
+      }
+    },
+    {
+      "user": "carol",
+      "question": "What did Sarah say about the Q4 budget?",
+      "expected_intent": "answer",
+      "planned_intent": "answer",
+      "retrieval_hit": true,
+      "retrieval_recall": 1.0,
+      "sources": 3,
+      "expected_facts": [
+        "$45,000",
+        "$7,000"
+      ],
+      "found_facts": [
+        "$45,000",
+        "$7,000"
+      ],
+      "fact_score": 1.0,
+      "answer": "Sarah confirmed that the total Q4 operations budget is $560,000 [3]. She also mentioned that there is a surplus of $20,000 due to logistics spending being $27,000 under the initial plan [2]. Sarah proposed moving this surplus towards warehouse safety upgrades [2]. The safety upgrades budget will now be $45,000, which includes the surplus amount [1].",
+      "timings": {
+        "plan_seconds": 0.9252674759918591,
+        "semantic_seconds": 0.03058465800131671,
+        "bm25_seconds": 0.003347342004417442,
+        "rerank_seconds": 0.0222150280023925,
+        "candidates": 3,
+        "best_rerank_score": 0.9943354714193425,
+        "retrieval_seconds": 0.05632548499852419,
+        "generation_seconds": 2.3224955559999216,
+        "total_seconds": 3.307507721008733
+      },
+      "generation": {
+        "seconds": 2.3224955559999216,
+        "model_load_seconds": 0.002744402,
+        "prompt_tokens": 782,
+        "prompt_seconds": 0.209766,
+        "output_tokens": 98,
+        "tokens_per_second": 48.23337867927165
+      }
+    },
+    {
+      "user": "carol",
+      "question": "Show me emails discussing the API integration project",
+      "expected_intent": "list",
+      "planned_intent": "list",
+      "retrieval_hit": true,
+      "retrieval_recall": 1.0,
+      "sources": 3,
+      "expected_facts": [
+        "FreshRoute"
+      ],
+      "found_facts": [
+        "FreshRoute"
+      ],
+      "fact_score": 1.0,
+      "answer": "Found 3 relevant emails:\n- Thu Oct 22, 2026 | Omar Haddad | FreshRoute delivery API integration: Initiating FreshRoute delivery API integration project [1]\n- Fri Oct 23, 2026 | Carol Singh | Re: FreshRoute delivery API integration: Asking about temperature reporting for chilled orders in FreshRoute API [2]\n- Sat Oct 24, 2026 | Omar Haddad | Re: FreshRoute delivery API integration: Confirming temperature reporting for chilled orders and pilot launch [3]",
+      "timings": {
+        "plan_seconds": 0.7597991810034728,
+        "semantic_seconds": 0.05146007800067309,
+        "bm25_seconds": 0.002699499993468635,
+        "rerank_seconds": 0.039887723003630526,
+        "candidates": 20,
+        "best_rerank_score": 0.9951473560347955,
+        "retrieval_seconds": 0.09420703200157732,
+        "generation_seconds": 2.5431934029911645,
+        "total_seconds": 3.397412981998059
+      },
+      "generation": {
+        "seconds": 2.5431934029911645,
+        "model_load_seconds": 0.010961591,
+        "prompt_tokens": 651,
+        "prompt_seconds": 0.238502,
+        "output_tokens": 105,
+        "tokens_per_second": 46.478933091583855
+      }
+    },
+    {
+      "user": "carol",
+      "question": "What is the rate limit for the FreshRoute API?",
+      "expected_intent": "answer",
+      "planned_intent": "answer",
+      "retrieval_hit": true,
+      "retrieval_recall": 1.0,
+      "sources": 3,
+      "expected_facts": [
+        "300 requests per minute"
+      ],
+      "found_facts": [
+        "300 requests per minute"
+      ],
+      "fact_score": 1.0,
+      "answer": "The rate limit for the FreshRoute API is 300 requests per minute, as stated in the integration guide [1].",
+      "timings": {
+        "plan_seconds": 0.9397103949886514,
+        "semantic_seconds": 0.03251588900457136,
+        "bm25_seconds": 0.002496238987077959,
+        "rerank_seconds": 0.041445541006396525,
+        "candidates": 20,
+        "best_rerank_score": 0.9924950611619054,
+        "retrieval_seconds": 0.07666115800384432,
+        "generation_seconds": 0.8291298919939436,
+        "total_seconds": 1.8500049480062444
+      },
+      "generation": {
+        "seconds": 0.8291298919939436,
+        "model_load_seconds": 0.004743166,
+        "prompt_tokens": 731,
+        "prompt_seconds": 0.245503,
+        "output_tokens": 27,
+        "tokens_per_second": 49.60426817169691
+      }
+    },
+    {
+      "user": "carol",
+      "question": "Summarize all conversations about the product launch",
+      "expected_intent": "summarize",
+      "planned_intent": "summarize",
+      "retrieval_hit": true,
+      "retrieval_recall": 1.0,
+      "sources": 7,
+      "expected_facts": [
+        "March 4, 2027",
+        "2,000 cases",
+        "backup supplier"
+      ],
+      "found_facts": [
+        "March 4, 2027",
+        "2,000 cases",
+        "backup supplier"
+      ],
+      "fact_score": 1.0,
+      "answer": "On October 25, 2026, an email was sent announcing the launch of a new office plant program and a charity bake sale, as well as welcoming three new hires [1]. On November 12, 2026, an email and attachment were sent detailing the launch plan for the Crunch Garden organic snack line, which was set to launch in 120 stores on March 4, 2027, with three flavors and a retail price of $4.99 per bag [2][3]. On the same day, Carol Singh inquired about warehouse space for the launch stock, and Luis Moreno confirmed that 2,000 cases of launch stock warehouse space had been reserved [4][5]. On December 4, 2026, Grace Kim notified Carol about a delay in the Crunch Garden packaging supply, but Carol later informed Grace that a backup supplier had been contracted to ensure the launch date remained unchanged [6][7].",
+      "timings": {
+        "plan_seconds": 1.2745425309985876,
+        "semantic_seconds": 0.046677566002472304,
+        "bm25_seconds": 0.002480788010871038,
+        "rerank_seconds": 0.03416079800808802,
+        "candidates": 20,
+        "best_rerank_score": 0.09708989334289622,
+        "retrieval_seconds": 0.08815185200364795,
+        "generation_seconds": 5.238239989004796,
+        "total_seconds": 6.6010858719964745
+      },
+      "generation": {
+        "seconds": 5.238239989004796,
+        "model_load_seconds": 0.00203594,
+        "prompt_tokens": 1415,
+        "prompt_seconds": 0.479238,
+        "output_tokens": 219,
+        "tokens_per_second": 46.88624989000999
+      }
+    },
+    {
+      "user": "carol",
+      "question": "When did I last hear from the marketing team?",
+      "expected_intent": "latest",
+      "planned_intent": "latest",
+      "retrieval_hit": true,
+      "retrieval_recall": 1.0,
+      "sources": 3,
+      "expected_facts": [
+        "December 11"
+      ],
+      "found_facts": [
+        "December 11"
+      ],
+      "fact_score": 1.0,
+      "answer": "The most recent email from the Greenleaf Marketing Team arrived on December 11, 2026, and it was about the Crunch Garden ad storyboard.",
+      "timings": {
+        "plan_seconds": 1.7211902090057265,
+        "retrieval_seconds": 0.00406976199883502,
+        "generation_seconds": 1.0199213540035998,
+        "total_seconds": 2.7485437160066795
+      },
+      "generation": {
+        "seconds": 1.0199213540035998,
+        "model_load_seconds": 0.002151208,
+        "prompt_tokens": 732,
+        "prompt_seconds": 0.252665,
+        "output_tokens": 36,
+        "tokens_per_second": 49.63785051561317
+      }
+    },
+    {
+      "user": "carol",
+      "question": "What is Project Heron?",
+      "expected_intent": "answer",
+      "planned_intent": "answer",
+      "retrieval_hit": true,
+      "retrieval_recall": 1.0,
+      "sources": 2,
+      "expected_facts": [
+        "Sacramento",
+        "$2.4M"
+      ],
+      "found_facts": [
+        "Sacramento",
+        "$2.4M"
+      ],
+      "fact_score": 1.0,
+      "answer": "Project Heron is a plan to open a second distribution center in Sacramento, which involves the purchase of land for $2.4M and is scheduled for Q3 2027.",
+      "timings": {
+        "plan_seconds": 1.1195728589955252,
+        "semantic_seconds": 0.033990732990787365,
+        "bm25_seconds": 0.0034825740003725514,
+        "rerank_seconds": 0.03399887200794183,
+        "candidates": 20,
+        "best_rerank_score": 0.9880718176548011,
+        "retrieval_seconds": 0.07164162599656265,
+        "generation_seconds": 1.0680690739973215,
+        "total_seconds": 2.2593952949973755
+      },
+      "generation": {
+        "seconds": 1.0680690739973215,
+        "model_load_seconds": 0.00214792,
+        "prompt_tokens": 493,
+        "prompt_seconds": 0.167586,
+        "output_tokens": 42,
+        "tokens_per_second": 48.53987435106811
+      }
+    }
+  ]
+}

@@ -149,6 +149,13 @@ def retrieve(conn, user_id, question, plan, timings):
     if not hits and not filters.is_empty():
         notes.append("Nothing relevant matched the sender or date limits, so all emails were searched.")
         hits = retrieval.search(conn, user_id, query, rerank_query, Filters(), timings, min_score)
+    if not hits and plan.intent in ("list", "summarize"):
+        # The reranker rejected everything, which happens when the user's wording differs
+        # from the emails' ("integration" vs "migration"). Fall back to the closest
+        # matches from semantic and keyword search, and let the LLM judge relevance.
+        hits = retrieval.search(conn, user_id, query, rerank_query, filters, timings, fused_order=True)
+        if hits:
+            notes.append("No email passed the relevance check, so the closest matches were used.")
 
     if plan.intent == "list":  # one entry per email: keep each email's best chunk
         seen, unique = set(), []

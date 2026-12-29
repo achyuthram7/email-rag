@@ -90,7 +90,8 @@ def ingest_emails(conn, user_id, raw_emails, source):
     parser found, e.g. Gmail's own id, thread id and a link to open the email.
     """
     stats = {"user": user_id, "source": source, "new_emails": 0, "already_stored": 0,
-             "body_chunks": 0, "attachment_chunks": 0, "ocr_attachments": 0, "skipped_attachments": [],
+             "body_chunks": 0, "attachment_chunks": 0, "ocr_attachments": 0, "described_images": 0,
+             "skipped_attachments": [],
              "parse_seconds": 0.0, "embed_seconds": 0.0, "db_seconds": 0.0}
     known = existing_message_ids(conn, user_id)
 
@@ -126,6 +127,7 @@ def ingest_emails(conn, user_id, raw_emails, source):
         known.add(email.message_id)
         chunks, skipped, extraction = chunk_email(email)
         stats["ocr_attachments"] += sum("ocr" in how for how in extraction)
+        stats["described_images"] += sum("vision" in how for how in extraction)
         stats["parse_seconds"] += time.perf_counter() - started
         stats["skipped_attachments"] += [
             {"subject": email.subject, "filename": name, "reason": reason} for name, reason in skipped
@@ -146,7 +148,9 @@ def print_report(stats):
           f"{stats['already_stored']} already stored")
     print(f"  Chunks: {chunks} ({stats['body_chunks']} from bodies, "
           f"{stats['attachment_chunks']} from attachments)"
-          + (f" | {stats['ocr_attachments']} attachments read with OCR" if stats["ocr_attachments"] else ""))
+          + (f" | {stats['ocr_attachments']} attachments read with OCR" if stats["ocr_attachments"] else "")
+          + (f" | {stats['described_images']} image{'s' if stats['described_images'] != 1 else ''} described"
+             if stats["described_images"] else ""))
     for item in stats["skipped_attachments"]:
         print(f"  Skipped attachment '{item['filename']}' in '{item['subject']}': {item['reason']}")
     print(f"  Model load: {stats['model_load_seconds']:.1f} s | parse and chunk: "

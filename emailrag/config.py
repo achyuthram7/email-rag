@@ -77,6 +77,13 @@ OCR_LANGUAGE = os.getenv("OCR_LANGUAGE", "eng")
 OCR_SCALE = float(os.getenv("OCR_SCALE", "3"))
 MAX_PDF_PAGES = int(os.getenv("MAX_PDF_PAGES", "30"))
 
+# Image descriptions: a local vision model (through Ollama) describes image
+# attachments (photos, charts, diagrams), so they are searchable even without
+# text. Images smaller than VISION_MIN_SIDE pixels (logos, icons) are skipped.
+VISION_ENABLED = os.getenv("VISION_ENABLED", "1") == "1"
+VISION_MODEL = os.getenv("VISION_MODEL", "qwen2.5vl:7b")
+VISION_MIN_SIDE = int(os.getenv("VISION_MIN_SIDE", "150"))
+
 # Links for emails that only exist locally (not in Gmail) point to this app.
 APP_BASE_URL = os.getenv("APP_BASE_URL", "http://localhost:8000")
 

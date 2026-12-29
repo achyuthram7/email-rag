@@ -7,7 +7,7 @@ Several users share one system, and each can only ever reach their own emails. T
 ## Features
 
 - **Email ingestion** from standard `.mbox` files and directly from **Gmail** (Google sign-in, read-only access), including **attachments** (PDF, Word, Excel, text, HTML). Bodies and attachments are parsed, chunked and embedded.
-- **Original attachments kept, with OCR and tables**: each attachment is stored as the original file, which answers link to. Scanned PDFs and images are read with Tesseract OCR (grid lines are erased first, so tables keep their rows); tables in PDFs and Word files are kept as Markdown tables.
+- **Original attachments kept, with OCR, tables and image descriptions**: each attachment is stored as the original file, which answers link to. Scanned PDFs and images are read with Tesseract OCR (grid lines are erased first, so tables keep their rows); tables in PDFs and Word files are kept as Markdown tables; and a local vision model (Qwen2.5-VL 7B) describes images and charts, so they are searchable even without text.
 - **Hybrid retrieval**: semantic search (pgvector, HNSW) combined with BM25 keyword search through reciprocal rank fusion, then a cross-encoder reranker with a relevance cutoff.
 - **Query planning**: Mistral classifies each question (specific answer, list, latest email, summary) and extracts the sender and dates. "When did I last hear from..." becomes a date-sorted database query rather than a similarity search.
 - **Cited answers**: every claim cites a numbered source, with a link to the original email (in Gmail, or in the local web viewer).
@@ -67,6 +67,7 @@ pip install -r requirements.txt
 
 # 4. The local LLM, and OCR for scanned attachments
 ollama pull mistral
+ollama pull qwen2.5vl:7b          # describes image attachments (optional: set VISION_ENABLED=0 to skip)
 sudo apt install -y tesseract-ocr
 ```
 
@@ -124,6 +125,7 @@ All settings live in `.env` (see `.env.example`):
 | `LLM_MODEL`, `EMBEDDING_MODEL`, `RERANK_MODEL` | Swap models (defaults: `mistral`, `BAAI/bge-base-en-v1.5`, `cross-encoder/ms-marco-MiniLM-L-6-v2`) |
 | `RERANK_MIN_SCORE` | Relevance cutoff for sources (default 0.01; lists and summaries use 0.001) |
 | `OCR_ENABLED`, `OCR_LANGUAGE` | OCR for scanned PDFs and images (defaults: on, `eng`) |
+| `VISION_ENABLED`, `VISION_MODEL` | Image descriptions (defaults: on, `qwen2.5vl:7b`; `moondream` is a smaller, faster alternative) |
 | `GMAIL_QUERY`, `GMAIL_MAX_MESSAGES` | Which Gmail messages to import, and a cap for the first sync |
 
 ## Project structure
@@ -136,6 +138,7 @@ emailrag/            the application package
   extract_text.py    attachment and HTML text extraction
   chunking.py        splitting into chunks with a context header
   embeddings.py      embedding model and reranker
+  vision.py          image descriptions with a local vision model
   ingest.py          mbox ingestion pipeline (also used by Gmail sync)
   retrieval.py       semantic + BM25 search, fusion, reranking, thread expansion
   answering.py       planning, source selection, prompts, cited answers

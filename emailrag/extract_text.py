@@ -2,7 +2,8 @@
 
   PDF     text layer via pdfplumber, tables kept as Markdown tables; pages
           without a text layer (scans) are rendered and read with OCR
-  Images  OCR with Tesseract (PNG, JPEG, TIFF, BMP, GIF, WebP)
+  Images  a description from a local vision model (what the picture or chart
+          shows), plus OCR with Tesseract for any text in it
   Word    paragraphs, and tables as Markdown tables
   Excel   every sheet, one row per line
   Text    plain text, CSV, Markdown; HTML with tags removed
@@ -21,6 +22,8 @@ from openpyxl import load_workbook
 from . import config
 
 MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024  # skip anything larger than 10 MB
+OCR_LABEL = "[Text recognized by OCR, may contain recognition errors]"
+VISION_LABEL = "[Image description written by a vision model]"
 IMAGE_TYPES = (".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp", ".gif", ".webp")
 BLOCK_TAGS = ["p", "div", "li", "tr", "table", "blockquote", "h1", "h2", "h3", "h4", "h5", "h6"]
 
@@ -110,17 +113,29 @@ def _pdf_text(data):
                 import pypdfium2
                 image = pypdfium2.PdfDocument(data)[number - 1].render(scale=config.OCR_SCALE).to_pil()
                 methods.add("ocr")
-                parts.append(ocr_image(image))
+                parts.append(f"{OCR_LABEL}\n{ocr_image(image)}")
     return "\n\n".join(parts), "+".join(sorted(methods)) or "text"
 
 
 def _image_text(data):
+    """A vision-model description of the image, plus any text in it read with OCR."""
     from PIL import Image
-    if not ocr_available():
-        return "", "ocr unavailable"
-    image = Image.open(io.BytesIO(data))
-    image.seek(0)  # first frame of an animated GIF
-    return ocr_image(image.convert("RGB")), "ocr"
+
+    from .vision import describe_image
+
+    parts, methods = [], []
+    description, _ = describe_image(data)
+    if description:
+        parts.append(f"{VISION_LABEL}\n{description}")
+        methods.append("vision")
+    if ocr_available():
+        image = Image.open(io.BytesIO(data))
+        image.seek(0)  # first frame of an animated GIF
+        text = ocr_image(image.convert("RGB")).strip()
+        if len(text) >= 3:
+            parts.append(f"{OCR_LABEL}\n{text}")
+            methods.append("ocr")
+    return "\n\n".join(parts), "+".join(methods) or "nothing readable"
 
 
 def _docx_text(data):
@@ -170,8 +185,5 @@ def attachment_to_text(filename, content_type, data):
         return None, None, f"could not be read ({type(error).__name__})"
     text = text.strip()
     if not text:
-        reason = "no text found" if method != "ocr unavailable" else "image, but OCR is not installed"
-        return None, None, reason
-    if "ocr" in method:  # tell the LLM this text may contain recognition errors
-        text = "[Text recognized by OCR from a scanned page or image]\n" + text
+        return None, None, "no text found" if method != "nothing readable" else "image without readable text"
     return text, method, None

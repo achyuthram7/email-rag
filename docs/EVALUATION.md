@@ -40,7 +40,11 @@ Baseline run: 18 questions, models warm.
 ### What the four misses show
 
 - **Three answers were correct but incomplete or phrased differently.** Alice's budget answer gave the requested $15,000 cut and the final $224,000 but left out the $10,000 actually cut. Her Project Falcon answer named SkyPerch but not the $1.2M. Bob's budget answer said the budget went "from $1.8M to $1.71M", which *is* the expected $90,000 saving, just not written as that number. These reflect the strictness of exact fact matching more than errors: none of them states anything false.
-- **One was a real retrieval failure.** For Bob, "Show me emails discussing the API integration project" found nothing. His emails describe a Payflow API *migration*; the small reranker scored them below the relevance cutoff, and every candidate was dropped. *Fix:* list questions now use the same gentler cutoff as summaries, which is safe because Mistral already leaves irrelevant entries out of lists. The debug output now also shows the best reranker score, so this kind of miss is visible immediately. Bob's rate-limit question shows the same vocabulary effect: the answer was correct, but only the PDF attachment was retrieved (33% recall), not the two emails around it.
+- **One was a real retrieval failure.** For Bob, "Show me emails discussing the API integration project" found nothing. His emails describe a Payflow API *migration*; the small reranker scored them below the relevance cutoff, and every candidate was dropped.
+  - *First fix, which did not work:* giving list questions the gentler summary cutoff (0.001). A second evaluation run still found nothing, so the reranker rates those emails at essentially zero for "integration".
+  - *Second fix:* when a list or summary question finds nothing above the cutoff, it falls back to the closest matches from semantic and keyword search, in their combined order, and Mistral judges relevance. Specific questions keep the strict behavior, so a question about something absent still gets "not found".
+  - The debug output now also shows the best reranker score, so this kind of miss is visible immediately. Bob's rate-limit question shows the same vocabulary effect: the answer was correct, but only the PDF attachment was retrieved (33% recall), not the two emails around it.
+- **Run-to-run variation.** A second full run, after re-importing every mailbox, scored 83% on facts with 72% fully correct, against 86% and 78%. The difference came from single answers omitting one detail (for example the $350,000 in Bob's Project Nightjar answer) after re-importing changed the order of sources. With 18 questions, one missing fact moves the fact score by about 3 points, so differences of that size are noise rather than real changes.
 - **Latest and summary questions scored 100%.** The date-sorted database query answers "when did I last hear from" exactly, and whole-conversation expansion gave every summary all three expected facts.
 
 ## Performance
@@ -78,7 +82,9 @@ Attachments are now kept as original files (in a row-level-secured `attachments`
 - **Images** (PNG, JPEG, TIFF and others) are read with OCR. Images containing tables have their grid lines erased first, so rows stay together.
 - **Tables in PDFs and Word files** are kept as Markdown tables, preserving rows and columns.
 
-On a test "scan" with noise, blur and a 0.6° tilt, OCR read every fact correctly (purchase order number, amount, payment terms, signatory, date) in under a second. On a photographed table, every row came back intact once grid lines were erased (see challenge 9). Each attachment records how its text was obtained (`text`, `tables`, `ocr`, or why it was skipped), and OCR text is marked as such, so the LLM knows it may contain recognition errors.
+- **Images are also described by a local vision model** (Qwen2.5-VL 7B via Ollama, Apache-2.0): what kind of image it is, a chart's title, axes, key values and which item is largest, or a diagram's parts and connections. This makes photos and charts searchable even when they contain little or no text. Descriptions are written once, at import time, so questions never wait for the vision model. Images under 150 pixels on their shorter side (logos, icons) are skipped.
+
+On a test "scan" with noise, blur and a 0.6° tilt, OCR read every fact correctly (purchase order number, amount, payment terms, signatory, date) in under a second. On a photographed table, every row came back intact once grid lines were erased (see challenge 9). A test bar chart without numbers on its bars showed why descriptions matter: OCR recovered only garbled labels and axis ticks, while the chart's meaning (which category is largest) is in the bar heights, which only a vision model can read. Each attachment records how its text was obtained (`text`, `tables`, `ocr`, `vision`, or why it was skipped). OCR text and descriptions are each labeled, so the LLM knows the first may contain recognition errors and the second is a model's interpretation.
 
 ## Challenges and solutions
 
@@ -99,7 +105,7 @@ On a test "scan" with noise, blur and a 0.6° tilt, OCR read every fact correctl
 - **Strict fact matching.** Correct but differently phrased answers can score lower.
 - **7B model behavior.** It occasionally attaches numbers to the wrong thing, omits citations, or adds inferred details (it once added a year a document did not state).
 - **Weak reranking for broad topics.** The small reranker does not understand vague references ("the product" meaning Atlas X2).
-- **OCR limits.** OCR handles printed scans and images of text and tables, but not handwriting, and its accuracy drops on low-resolution or heavily skewed scans. Photos and charts *without* text are stored but not yet searchable; that needs image descriptions or image embeddings.
+- **OCR and vision limits.** OCR handles printed scans and images of text and tables, but not handwriting, and its accuracy drops on low-resolution or heavily skewed scans. Vision descriptions can be vague or misread exact values from charts, so a description is an interpretation rather than a quote. Each image adds a few seconds to import, and on an 8 GB GPU the vision model and Mistral take turns in memory, so the first question after an import that described images is a cold start.
 - **Context cap on summaries.** Summaries are limited to about 3,500 words of sources; very broad topics would need map-reduce summarization.
 - **Gmail gaps.** Deleted Gmail messages are not removed locally; sign-ins expire weekly in Google's Testing mode; and cron runs only while WSL is running.
 - **Single-user-at-a-time web app.** It answers one question at a time, which is suitable for a local demo but not for many simultaneous users.
@@ -107,7 +113,7 @@ On a test "scan" with noise, blur and a 0.6° tilt, OCR read every fact correctl
 ## Potential improvements and production considerations
 
 - **Better models:** compare a stronger reranker (`BAAI/bge-reranker-base`) and other LLMs (Qwen2.5 7B, Llama 3.1 8B) with `scripts/evaluate.py`. Model names are settings, so no code changes are needed.
-- **Richer content:** image descriptions (Florence-2) and image embeddings (SigLIP) for pictures and charts without text; layout-aware table recognition for scanned tables (Docling); audio and video transcripts with timestamps (faster-whisper), with key video frames (scene detection).
+- **Richer content:** image embeddings (SigLIP) for visual similarity search; layout-aware table recognition for scanned tables (Docling); audio and video transcripts with timestamps (faster-whisper), with key video frames (scene detection).
 - **Better summaries and recall:** map-reduce summarization for large topics, and LLM query expansion for vague references.
 - **Scale:**
   - a vLLM server for concurrent users;

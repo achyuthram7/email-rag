@@ -176,11 +176,14 @@ def as_probabilities(scores):
     return scores
 
 
-def search(conn, user_id, query, question, filters, timings, min_score=None):
+def search(conn, user_id, query, question, filters, timings, min_score=None, fused_order=False):
     """Hybrid search: semantic + BM25, fused, then reranked against the full question.
 
     query is the short search text (e.g. "Q4 budget"); question is what the
     user typed, which the reranker reads. Timings are added to `timings`.
+    With fused_order=True, every candidate is returned in the order semantic and
+    keyword search agreed on (reranker scores attached, no cutoff): a fallback
+    for when the reranker rejects everything.
     """
     started = time.perf_counter()
     semantic = semantic_search(conn, user_id, embed_query(query), filters, config.SEARCH_CANDIDATES)
@@ -197,6 +200,8 @@ def search(conn, user_id, query, question, filters, timings, min_score=None):
     timings["rerank_seconds"] = time.perf_counter() - started
     timings["candidates"] = len(candidates)
     timings["best_rerank_score"] = float(scores.max()) if len(scores) else 0.0
+    if fused_order:
+        return [replace(hit, score=float(score)) for hit, score in zip(candidates, scores)]
     # Drop sources the reranker considers unrelated to the question
     cutoff = config.RERANK_MIN_SCORE if min_score is None else min_score
     return [replace(hit, score=float(score)) for hit, score in ranked if score >= cutoff]
