@@ -18,14 +18,15 @@ from fastapi import FastAPI, Form, Request
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
 from starlette.middleware.sessions import SessionMiddleware
 
-from . import auth, config, db
+from . import auth, config, db, gmail_sync, google_auth
 from .answering import answer_question
 from .embeddings import embed_query, get_model, get_reranker, rerank
 from .formatting import sender_name, short_date
 
-# One question at a time: the GPU models and Ollama handle requests in turn anyway,
-# and this keeps the shared models safe from simultaneous use.
+# One question (or Gmail sync) at a time: the GPU models and Ollama handle requests
+# in turn anyway, and this keeps the shared models safe from simultaneous use.
 pipeline_lock = threading.Lock()
+syncs_running = set()  # users whose Gmail sync is in progress
 
 
 @asynccontextmanager
@@ -54,6 +55,10 @@ button { padding: .55rem 1.2rem; font-size: 1rem; cursor: pointer; }
 .muted { color: #616e7c; font-size: .9rem; }
 .error { color: #b42318; }
 .email { white-space: pre-wrap; background: #f5f7fa; padding: 1rem; border-radius: 6px; }
+.gmail { border: 1px solid #d9dee3; border-radius: 6px; padding: .6rem 1rem; margin-bottom: 1.2rem; }
+.message { background: #ecfdf3; padding: .6rem 1rem; border-radius: 6px; }
+.google { display: inline-block; margin-top: 1rem; padding: .55rem 1.2rem; border: 1px solid #d9dee3;
+          border-radius: 4px; text-decoration: none; color: #1f2933; }
 """
 
 
@@ -81,7 +86,8 @@ def login_form(request: Request, error: str = ""):
   <label>User</label><input type="text" name="user_id" autofocus>
   <label>Password</label><input type="password" name="password">
   <button type="submit">Log in</button>
-</form>""")
+</form>""" + ('<a class="google" href="/auth/google/start">Sign in with Google (connects your Gmail)</a>'
+              if google_auth.is_configured() else ""))
 
 
 @app.post("/login")
@@ -100,6 +106,87 @@ def login(request: Request, user_id: str = Form(...), password: str = Form(...))
 def logout(request: Request):
     request.session.clear()
     return RedirectResponse("/login", status_code=303)
+
+
+@app.get("/auth/google/start")
+def google_start(request: Request):
+    if not google_auth.is_configured():
+        return RedirectResponse("/login?error=Google+sign-in+is+not+set+up", status_code=303)
+    url, state, code_verifier = google_auth.start_sign_in()
+    request.session["oauth_state"], request.session["code_verifier"] = state, code_verifier
+    return RedirectResponse(url, status_code=303)
+
+
+@app.get("/auth/google/callback")
+def google_callback(request: Request, state: str = "", error: str = ""):
+    expected = request.session.pop("oauth_state", None)
+    code_verifier = request.session.pop("code_verifier", None)
+    if error:  # e.g. the user clicked Cancel on Google's screen
+        return RedirectResponse(f"/login?error=Google+sign-in+cancelled+({error})", status_code=303)
+    if not expected or state != expected:  # protects against forged callbacks
+        return RedirectResponse("/login?error=Sign-in+expired,+please+try+again", status_code=303)
+    try:
+        identity = google_auth.finish_sign_in(str(request.url), state, code_verifier)
+        conn = db.connect()
+        user_id = google_auth.save_account(conn, identity)
+        conn.close()
+    except Exception as problem:
+        print(f"Google sign-in failed: {type(problem).__name__}: {problem}")
+        return RedirectResponse("/login?error=Google+sign-in+failed;+see+the+server+log", status_code=303)
+    request.session.clear()
+    request.session["user_id"] = user_id
+    start_sync(user_id)
+    return RedirectResponse("/?message=Gmail+connected.+Importing+your+emails+now", status_code=303)
+
+
+# ---------------------------------------------------------------- Gmail sync
+
+def start_sync(user_id):
+    """Sync a user's Gmail in the background. Returns False if one is already running."""
+    if user_id in syncs_running:
+        return False
+    syncs_running.add(user_id)
+
+    def run():
+        try:
+            conn = db.connect()
+            with pipeline_lock:
+                gmail_sync.sync_and_report(conn, user_id)
+            conn.close()
+        finally:
+            syncs_running.discard(user_id)
+
+    threading.Thread(target=run, daemon=True).start()
+    return True
+
+
+def gmail_panel(user_id):
+    """Connection and sync status for users who signed in with Google ('' for others)."""
+    conn = db.connect()
+    row = conn.execute("SELECT email, last_sync_at, last_sync_status FROM google_accounts "
+                       "WHERE user_id = %s", (user_id,)).fetchone()
+    conn.close()
+    if row is None:
+        return ""
+    email, last_sync, status = row
+    if user_id in syncs_running:
+        state = "Sync in progress... refresh this page in a minute."
+    elif last_sync:
+        state = f"Last sync {last_sync.astimezone():%b %d, %H:%M}: {status}"
+    else:
+        state = "Not synced yet."
+    return f"""<div class="gmail">Gmail: <b>{html.escape(email)}</b> · {html.escape(state)}
+<form method="post" action="/sync" style="display:inline"> <button type="submit">Sync now</button></form></div>"""
+
+
+@app.post("/sync")
+def sync_now(request: Request):
+    user_id = current_user(request)
+    if not user_id:
+        return RedirectResponse("/login", status_code=303)
+    started = start_sync(user_id)
+    message = "Sync+started" if started else "A+sync+is+already+running"
+    return RedirectResponse(f"/?message={message}", status_code=303)
 
 
 # ---------------------------------------------------------------- asking
@@ -127,11 +214,12 @@ def linked_answer(text):
 
 
 @app.get("/")
-def home(request: Request):
+def home(request: Request, message: str = ""):
     user_id = current_user(request)
     if not user_id:
         return RedirectResponse("/login", status_code=303)
-    return page("Ask", ASK_FORM.format(value=""), user_id)
+    notice = f'<p class="message">{html.escape(message)}</p>' if message else ""
+    return page("Ask", notice + gmail_panel(user_id) + ASK_FORM.format(value=""), user_id)
 
 
 @app.post("/ask")
@@ -155,7 +243,7 @@ def ask(request: Request, question: str = Form(...)):
     timing = (f"Planning {t['plan_seconds']:.1f} s · search {t['retrieval_seconds']:.2f} s · "
               + (f"answer {g['seconds']:.1f} s ({g['tokens_per_second']:.0f} tokens/s) · " if g else "")
               + f"total {t['total_seconds']:.1f} s")
-    body = (ASK_FORM.format(value=html.escape(question))
+    body = (gmail_panel(user_id) + ASK_FORM.format(value=html.escape(question))
             + f'<h3>Answer</h3><div class="answer">{linked_answer(result.answer)}</div>{notes}'
             + (f"<h3>Sources</h3>{''.join(sources)}" if sources else "")
             + f'<p class="muted">{timing}</p>')

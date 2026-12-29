@@ -64,9 +64,24 @@ CONTEXT_WORD_BUDGET = 3500
 # Sources the reranker rates below this relevance (0 to 1) are dropped, so an
 # unrelated question gets "not found" instead of an answer built on noise.
 RERANK_MIN_SCORE = float(os.getenv("RERANK_MIN_SCORE", "0.01"))
+# Summaries cover a broad topic ("the product launch"), which a search-trained
+# reranker scores low even for relevant emails, so they use a gentler cutoff.
+RERANK_MIN_SCORE_SUMMARY = float(os.getenv("RERANK_MIN_SCORE_SUMMARY", "0.001"))
 
 # Links for emails that only exist locally (not in Gmail) point to this app.
 APP_BASE_URL = os.getenv("APP_BASE_URL", "http://localhost:8000")
+
+# Gmail: the OAuth client file downloaded from Google Cloud, where Google
+# sends the browser back after sign-in, and the key that encrypts stored tokens.
+GOOGLE_CLIENT_SECRETS = PROJECT_DIR / os.getenv("GOOGLE_CLIENT_SECRETS", "client_secret.json")
+GOOGLE_REDIRECT_URI = os.getenv("GOOGLE_REDIRECT_URI", f"{APP_BASE_URL}/auth/google/callback")
+GOOGLE_SCOPES = ["openid", "https://www.googleapis.com/auth/userinfo.email",
+                 "https://www.googleapis.com/auth/userinfo.profile",
+                 "https://www.googleapis.com/auth/gmail.readonly"]
+TOKEN_ENCRYPTION_KEY = os.getenv("TOKEN_ENCRYPTION_KEY")
+# Which Gmail messages to import, and a cap on the first sync of a big mailbox
+GMAIL_QUERY = os.getenv("GMAIL_QUERY", "-in:spam -in:trash -in:drafts newer_than:2y")
+GMAIL_MAX_MESSAGES = int(os.getenv("GMAIL_MAX_MESSAGES", "500"))
 
 # Timing results are appended here for the evaluation report.
 METRICS_DIR = PROJECT_DIR / "data" / "metrics"

@@ -136,6 +136,7 @@ def retrieve(conn, user_id, question, plan, timings):
     filters = Filters(sender=plan.sender or None, after=plan.after, before=plan.before)
     query = plan.search_text or question
     rerank_query = question if plan.intent == "answer" else query
+    min_score = config.RERANK_MIN_SCORE_SUMMARY if plan.intent == "summarize" else None
     keep = config.SOURCES_PER_INTENT[plan.intent]
     notes = []
 
@@ -144,10 +145,10 @@ def retrieve(conn, user_id, question, plan, timings):
     if plan.intent == "latest" and filters.sender:
         hits = retrieval.latest_emails(conn, user_id, filters, keep)
     if not hits:
-        hits = retrieval.search(conn, user_id, query, rerank_query, filters, timings)
+        hits = retrieval.search(conn, user_id, query, rerank_query, filters, timings, min_score)
     if not hits and not filters.is_empty():
         notes.append("Nothing relevant matched the sender or date limits, so all emails were searched.")
-        hits = retrieval.search(conn, user_id, query, rerank_query, Filters(), timings)
+        hits = retrieval.search(conn, user_id, query, rerank_query, Filters(), timings, min_score)
 
     if plan.intent == "list":  # one entry per email: keep each email's best chunk
         seen, unique = set(), []
@@ -157,11 +158,11 @@ def retrieve(conn, user_id, question, plan, timings):
                 unique.append(hit)
         hits = unique
     hits = hits[:keep]
-    if plan.intent in ("latest", "summarize"):  # these read best in date order
-        hits.sort(key=lambda hit: (hit.sent_at is None, hit.sent_at),
-                  reverse=(plan.intent == "latest"))
+    if plan.intent == "summarize":  # whole conversations, not isolated messages
+        hits = retrieval.expand_threads(conn, user_id, hits)
 
-    # Stay within the LLM's context window
+    # Stay within the LLM's context window (the most relevant sources come first,
+    # so anything left out is the least relevant)
     kept, words = [], 0
     for hit in hits:
         size = len(hit.content.split())
@@ -171,6 +172,9 @@ def retrieve(conn, user_id, question, plan, timings):
             break
         kept.append(hit)
         words += size
+    if plan.intent in ("latest", "summarize"):  # these read best in date order
+        kept.sort(key=lambda hit: (hit.sent_at is None, hit.sent_at),
+                  reverse=(plan.intent == "latest"))
     timings["retrieval_seconds"] = time.perf_counter() - started
     return kept, notes
 
@@ -192,8 +196,9 @@ INSTRUCTIONS = {
              "one-line summary, followed by its source number. Leave out irrelevant sources."),
     "latest": ("Say when the most recent matching email arrived (give the full date), who sent "
                "it, and in one sentence what it was about."),
-    "summarize": ("Summarize the conversations in chronological order, grouped by conversation. "
-                  "Include key decisions, dates and numbers."),
+    "summarize": ("Summarize only the conversations that are about the topic of the question, "
+                  "in chronological order, with one short paragraph per conversation. Skip sources "
+                  "that are unrelated to the topic. Include key decisions, dates and numbers."),
 }
 
 

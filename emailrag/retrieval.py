@@ -175,7 +175,7 @@ def as_probabilities(scores):
     return scores
 
 
-def search(conn, user_id, query, question, filters, timings):
+def search(conn, user_id, query, question, filters, timings, min_score=None):
     """Hybrid search: semantic + BM25, fused, then reranked against the full question.
 
     query is the short search text (e.g. "Q4 budget"); question is what the
@@ -196,8 +196,26 @@ def search(conn, user_id, query, question, filters, timings):
     timings["rerank_seconds"] = time.perf_counter() - started
     timings["candidates"] = len(candidates)
     # Drop sources the reranker considers unrelated to the question
-    return [replace(hit, score=float(score)) for hit, score in ranked
-            if score >= config.RERANK_MIN_SCORE]
+    cutoff = config.RERANK_MIN_SCORE if min_score is None else min_score
+    return [replace(hit, score=float(score)) for hit, score in ranked if score >= cutoff]
+
+
+def expand_threads(conn, user_id, hits):
+    """Add every other chunk from the conversations the hits belong to, so a
+    summary sees whole conversations rather than isolated messages."""
+    thread_ids = list(dict.fromkeys(hit.thread_id for hit in hits if hit.thread_id))
+    if not thread_ids:
+        return hits
+    sql = f"""
+        SELECT {COLUMNS}, 0.0
+        FROM chunks c JOIN emails e ON e.id = c.email_id
+        WHERE e.thread_id = ANY(%(threads)s)
+        ORDER BY e.sent_at, c.chunk_index
+    """
+    with db.user_transaction(conn, user_id):
+        rows = conn.execute(sql, {"threads": thread_ids}).fetchall()
+    have = {hit.chunk_id for hit in hits}
+    return hits + [Hit(*row) for row in rows if row[0] not in have]
 
 
 def sender_exists(conn, user_id, sender):

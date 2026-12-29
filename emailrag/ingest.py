@@ -24,10 +24,10 @@ BATCH_SIZE = 50  # emails embedded together; bigger batches use the GPU better
 
 
 def read_mbox(path):
-    """Yield the raw bytes of every email in an .mbox file."""
+    """Yield (raw bytes, extra fields) for every email in an .mbox file."""
     box = mailbox.mbox(path, create=False)
     for key in box.iterkeys():
-        yield box.get_bytes(key)
+        yield box.get_bytes(key), {}
 
 
 def existing_message_ids(conn, user_id):
@@ -70,7 +70,11 @@ def store_email(conn, user_id, email, source, chunks, vectors):
 
 
 def ingest_emails(conn, user_id, raw_emails, source):
-    """Parse, chunk, embed and store a stream of raw emails. Returns a stats dict."""
+    """Parse, chunk, embed and store emails. Returns a stats dict.
+
+    raw_emails yields (raw bytes, extra fields): extra fields override what the
+    parser found, e.g. Gmail's own id, thread id and a link to open the email.
+    """
     stats = {"user": user_id, "source": source, "new_emails": 0, "already_stored": 0,
              "body_chunks": 0, "attachment_chunks": 0, "skipped_attachments": [],
              "parse_seconds": 0.0, "embed_seconds": 0.0, "db_seconds": 0.0}
@@ -96,9 +100,11 @@ def ingest_emails(conn, user_id, raw_emails, source):
         stats["db_seconds"] += time.perf_counter() - started
 
     batch = []
-    for raw in raw_emails:
+    for raw, extra in raw_emails:
         started = time.perf_counter()
         email = parse_email(raw)
+        for name, value in extra.items():
+            setattr(email, name, value)
         if email.message_id in known:
             stats["already_stored"] += 1
             stats["parse_seconds"] += time.perf_counter() - started
