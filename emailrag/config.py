@@ -83,6 +83,8 @@ MAX_PDF_PAGES = int(os.getenv("MAX_PDF_PAGES", "30"))
 VISION_ENABLED = os.getenv("VISION_ENABLED", "1") == "1"
 VISION_MODEL = os.getenv("VISION_MODEL", "qwen2.5vl:7b")
 VISION_MIN_SIDE = int(os.getenv("VISION_MIN_SIDE", "150"))
+# Larger images are scaled down before description: fewer visual tokens, much faster
+VISION_MAX_SIDE = int(os.getenv("VISION_MAX_SIDE", "896"))
 
 # Links for emails that only exist locally (not in Gmail) point to this app.
 APP_BASE_URL = os.getenv("APP_BASE_URL", "http://localhost:8000")

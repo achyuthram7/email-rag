@@ -31,6 +31,19 @@ def worth_describing(data):
     return min(width, height) >= config.VISION_MIN_SIDE
 
 
+def prepare_image(data):
+    """Scale large images down (longest side VISION_MAX_SIDE pixels) and convert to PNG.
+    A 1400 x 900 chart becomes about a third of the visual tokens, with no loss of meaning."""
+    from PIL import Image
+    image = Image.open(io.BytesIO(data))
+    image.seek(0)
+    image = image.convert("RGB")
+    image.thumbnail((config.VISION_MAX_SIDE, config.VISION_MAX_SIDE))  # keeps the aspect ratio
+    buffer = io.BytesIO()
+    image.save(buffer, "PNG")
+    return buffer.getvalue()
+
+
 def describe_image(data):
     """Returns (description, seconds), or (None, reason) if no description was made."""
     if not config.VISION_ENABLED:
@@ -41,7 +54,7 @@ def describe_image(data):
     try:
         response = ollama.chat(
             model=config.VISION_MODEL,
-            messages=[{"role": "user", "content": PROMPT, "images": [data]}],
+            messages=[{"role": "user", "content": PROMPT, "images": [prepare_image(data)]}],
             options={"temperature": 0},
         )
     except Exception as error:  # e.g. the model is not downloaded: keep going without a description

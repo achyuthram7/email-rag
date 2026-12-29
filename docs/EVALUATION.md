@@ -20,7 +20,20 @@ Full results, including every answer that missed a fact, are in [evaluation_resu
 
 ## Results
 
-Baseline run: 18 questions, models warm.
+The same 18 questions were run twice: a baseline, and a final run after the fixes described below (the list-question fallback and the attachment extensions). Full reports: [baseline](evaluation_results_baseline.md), [final](evaluation_results_final.md).
+
+| Metric | Baseline | Final |
+|---|---|---|
+| Retrieval hit rate (an expected email was retrieved) | 94% | **100%** |
+| Retrieval recall (share of expected emails retrieved) | 91% | **96%** |
+| Answer fact score (share of expected facts in the answer) | 86% | **92%** |
+| Fully correct answers (every expected fact present) | 78% (14 of 18) | **83% (15 of 18)** |
+| Planner chose the right question type | 100% | 100% |
+| End-to-end time per question, median | 2.3 s | 3.0 s |
+
+In the final run, every list, "latest" and summary question was fully correct. The three remaining misses are specific answers that are correct but leave out one detail (described below). The only retrieval gap left is Bob's rate-limit question, where the answer is right but comes from the PDF alone (33% recall).
+
+### Baseline details
 
 | Metric | Result |
 |---|---|
@@ -43,7 +56,8 @@ Baseline run: 18 questions, models warm.
 - **One was a real retrieval failure.** For Bob, "Show me emails discussing the API integration project" found nothing. His emails describe a Payflow API *migration*; the small reranker scored them below the relevance cutoff, and every candidate was dropped.
   - *First fix, which did not work:* giving list questions the gentler summary cutoff (0.001). A second evaluation run still found nothing, so the reranker rates those emails at essentially zero for "integration".
   - *Second fix:* when a list or summary question finds nothing above the cutoff, it falls back to the closest matches from semantic and keyword search, in their combined order, and Mistral judges relevance. Specific questions keep the strict behavior, so a question about something absent still gets "not found".
-  - The debug output now also shows the best reranker score, so this kind of miss is visible immediately. Bob's rate-limit question shows the same vocabulary effect: the answer was correct, but only the PDF attachment was retrieved (33% recall), not the two emails around it.
+  - The debug output now also shows the best reranker score, so this kind of miss is visible immediately.
+  - *Result:* in the final run, the reranker again rejected every candidate (best score 0.000), the fallback supplied eight, and Mistral listed exactly the three Payflow emails. Recall for this question went from 0% to 100%. Bob's rate-limit question shows the same vocabulary effect: the answer was correct, but only the PDF attachment was retrieved (33% recall), not the two emails around it.
 - **Run-to-run variation.** A second full run, after re-importing every mailbox, scored 83% on facts with 72% fully correct, against 86% and 78%. The difference came from single answers omitting one detail (for example the $350,000 in Bob's Project Nightjar answer) after re-importing changed the order of sources. With 18 questions, one missing fact moves the fact score by about 3 points, so differences of that size are noise rather than real changes.
 - **Latest and summary questions scored 100%.** The date-sorted database query answers "when did I last hear from" exactly, and whole-conversation expansion gave every summary all three expected facts.
 
@@ -61,6 +75,10 @@ Baseline run: 18 questions, models warm.
 | Ingestion of one 28-email mailbox (31 chunks) | embedding 0.4 s; parsing 0.3 s; database 0.4 s |
 | Gmail incremental sync with nothing new | 0.6 s |
 | Synthetic data generation (84 emails, Mistral) | 5.1 minutes |
+| OCR of a scanned page or table image | under 1 s per page; 2.6 s for an email with two OCR'd attachments |
+| Describing one image (vision model), first version | 166 s for a 1400 × 900 chart: the 6 GB vision model shared the 8 GB GPU with the embedding model, so part of it ran on the CPU. Images are now scaled to 896 pixels on their longest side, about a third of the visual tokens |
+
+The final run measured embedding throughput at 149 chunks/s, against 215–218 chunks/s in the two earlier runs. The vision model was still loaded in GPU memory when that benchmark ran, so the 215 chunks/s figure is the representative one. This shows the practical cost of sharing one 8 GB GPU between an LLM, a vision model and the embedding model.
 
 ## Multi-user isolation
 
@@ -84,7 +102,7 @@ Attachments are now kept as original files (in a row-level-secured `attachments`
 
 - **Images are also described by a local vision model** (Qwen2.5-VL 7B via Ollama, Apache-2.0): what kind of image it is, a chart's title, axes, key values and which item is largest, or a diagram's parts and connections. This makes photos and charts searchable even when they contain little or no text. Descriptions are written once, at import time, so questions never wait for the vision model. Images under 150 pixels on their shorter side (logos, icons) are skipped.
 
-On a test "scan" with noise, blur and a 0.6° tilt, OCR read every fact correctly (purchase order number, amount, payment terms, signatory, date) in under a second. On a photographed table, every row came back intact once grid lines were erased (see challenge 9). A test bar chart without numbers on its bars showed why descriptions matter: OCR recovered only garbled labels and axis ticks, while the chart's meaning (which category is largest) is in the bar heights, which only a vision model can read. Each attachment records how its text was obtained (`text`, `tables`, `ocr`, `vision`, or why it was skipped). OCR text and descriptions are each labeled, so the LLM knows the first may contain recognition errors and the second is a model's interpretation.
+On a test "scan" with noise, blur and a 0.6° tilt, OCR read every fact correctly (purchase order number, amount, payment terms, signatory, date) in under a second. On a photographed table, every row came back intact once grid lines were erased (see challenge 9). On real Gmail, a bar chart sent with an email that names no category or amount was described correctly (every category, with close estimates: Development about $52,000 down to Security review about $5,000). Both "Which category takes the largest share of the budget?" (Development) and "Which category is smallest?" (Security review) were answered correctly from that description alone. A scanned purchase order and a table image sent the same way were also answered correctly: "Net 45" from the scan, and the load-testing owner from the table. The same chart also showed why descriptions matter: OCR on its own recovered only garbled labels and axis ticks, while the chart's meaning (which category is largest) is in the bar heights, which only a vision model can read. Each attachment records how its text was obtained (`text`, `tables`, `ocr`, `vision`, or why it was skipped). OCR text and descriptions are each labeled, so the LLM knows the first may contain recognition errors and the second is a model's interpretation.
 
 ## Challenges and solutions
 
