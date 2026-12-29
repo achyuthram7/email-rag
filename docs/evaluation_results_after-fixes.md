@@ -1,6 +1,6 @@
 # Evaluation results: after-fixes
 
-Run 2026-12-29 08:50 UTC. LLM `mistral`, embeddings `BAAI/bge-base-en-v1.5`, reranker `cross-encoder/ms-marco-MiniLM-L-6-v2`. 18 questions from `data/synthetic/answer_key.json`.
+Run 2026-12-29 08:55 UTC. LLM `mistral`, embeddings `BAAI/bge-base-en-v1.5`, reranker `cross-encoder/ms-marco-MiniLM-L-6-v2`. 18 questions from `data/synthetic/answer_key.json`.
 
 ## Summary
 
@@ -26,10 +26,10 @@ Run 2026-12-29 08:50 UTC. LLM `mistral`, embeddings `BAAI/bge-base-en-v1.5`, rer
 
 | Stage | Median | 95th percentile | Mean |
 |---|---|---|---|
-| Planning (LLM) | 0.86 s | 1.04 s | 0.89 s |
+| Planning (LLM) | 0.87 s | 1.08 s | 0.91 s |
 | Retrieval | 0.07 s | 0.08 s | 0.06 s |
-| Answer generation (LLM) | 1.35 s | 9.36 s | 2.63 s |
-| Total | 2.49 s | 10.16 s | 3.58 s |
+| Answer generation (LLM) | 1.33 s | 9.38 s | 2.61 s |
+| Total | 2.45 s | 10.34 s | 3.58 s |
 
 ## Retrieval latency without the LLM
 
@@ -37,14 +37,14 @@ Each test question was searched 3 times.
 
 | Stage | Median | 95th percentile |
 |---|---|---|
-| Semantic search (pgvector) | 30 ms | 34 ms |
+| Semantic search (pgvector) | 30 ms | 35 ms |
 | Keyword search (BM25) | 3 ms | 4 ms |
-| Fusion and reranking | 38 ms | 44 ms |
-| Total, including query embedding | 71 ms | 79 ms |
+| Fusion and reranking | 39 ms | 46 ms |
+| Total, including query embedding | 73 ms | 85 ms |
 
 ## Embedding throughput
 
-640 stored chunks (about 99 words each) embedded in 2.93 s: **218 chunks/s**. Model load and warm-up: 12.5 s.
+640 stored chunks (about 99 words each) embedded in 3.01 s: **212 chunks/s**. Model load and warm-up: 18.0 s.
 
 ## Per question
 
@@ -53,20 +53,20 @@ Each test question was searched 3 times.
 | alice | What did Sarah say about the Q4 budget? | answer | 100% | 1/2 | 3.0 s |
 | alice | Show me emails discussing the API integration project | list | 100% | 1/1 | 3.7 s |
 | alice | What is the rate limit for the LogiTrack API? | answer | 100% | 1/1 | 2.1 s |
-| alice | Summarize all conversations about the product launch | summarize | 100% | 3/3 | 10.6 s |
-| alice | When did I last hear from the marketing team? | latest | 100% | 1/1 | 2.7 s |
-| alice | What is Project Falcon? | answer | 100% | 1/2 | 2.2 s |
+| alice | Summarize all conversations about the product launch | summarize | 100% | 3/3 | 10.5 s |
+| alice | When did I last hear from the marketing team? | latest | 100% | 1/1 | 2.6 s |
+| alice | What is Project Falcon? | answer | 100% | 1/2 | 2.1 s |
 | bob | What did Sarah say about the Q4 budget? | answer | 100% | 1/2 | 2.5 s |
 | bob | Show me emails discussing the API integration project | list | 0% | 0/1 | 0.9 s |
 | bob | What is the rate limit for the Payflow API? | answer | 33% | 1/1 | 1.7 s |
-| bob | Summarize all conversations about the product launch | summarize | 100% | 3/3 | 10.2 s |
+| bob | Summarize all conversations about the product launch | summarize | 100% | 3/3 | 10.3 s |
 | bob | When did I last hear from the marketing team? | latest | 100% | 1/1 | 2.5 s |
-| bob | What is Project Nightjar? | answer | 100% | 1/2 | 2.2 s |
+| bob | What is Project Nightjar? | answer | 100% | 1/2 | 2.4 s |
 | carol | What did Sarah say about the Q4 budget? | answer | 100% | 2/2 | 3.7 s |
-| carol | Show me emails discussing the API integration project | list | 100% | 1/1 | 3.8 s |
-| carol | What is the rate limit for the FreshRoute API? | answer | 100% | 1/1 | 2.0 s |
+| carol | Show me emails discussing the API integration project | list | 100% | 1/1 | 3.7 s |
+| carol | What is the rate limit for the FreshRoute API? | answer | 100% | 1/1 | 1.9 s |
 | carol | Summarize all conversations about the product launch | summarize | 100% | 3/3 | 6.6 s |
-| carol | When did I last hear from the marketing team? | latest | 100% | 1/1 | 2.1 s |
+| carol | When did I last hear from the marketing team? | latest | 100% | 1/1 | 2.3 s |
 | carol | What is Project Heron? | answer | 100% | 2/2 | 2.0 s |
 
 ## Answers with missing facts
