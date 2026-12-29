@@ -6,6 +6,7 @@
           shows), plus OCR with Tesseract for any text in it
   Word    paragraphs, and tables as Markdown tables
   Excel   every sheet, one row per line
+  PowerPoint  each slide's text and tables, in slide order
   Text    plain text, CSV, Markdown; HTML with tags removed
 
 The original file is stored separately (attachments table), so answers can
@@ -160,6 +161,21 @@ def _docx_text(data):
     return "\n".join(parts), "text"
 
 
+def _pptx_text(data):
+    from pptx import Presentation
+    parts = []
+    for number, slide in enumerate(Presentation(io.BytesIO(data)).slides, start=1):
+        texts = []
+        for shape in slide.shapes:
+            if shape.has_text_frame and shape.text_frame.text.strip():
+                texts.append(shape.text_frame.text.strip())
+            if getattr(shape, "has_table", False) and shape.has_table:
+                texts.append(markdown_table([[cell.text for cell in row.cells] for row in shape.table.rows]))
+        if texts:
+            parts.append(f"Slide {number}:\n" + "\n".join(texts))
+    return "\n\n".join(parts), "text"
+
+
 def _xlsx_text(data):
     workbook = load_workbook(io.BytesIO(data), read_only=True, data_only=True)
     lines = []
@@ -189,6 +205,8 @@ def attachment_to_text(filename, content_type, data):
             text, method = _docx_text(data)
         elif name.endswith(".xlsx"):
             text, method = _xlsx_text(data)
+        elif name.endswith(".pptx"):
+            text, method = _pptx_text(data)
         elif name.endswith((".html", ".htm")) or content_type == "text/html":
             text, method = html_to_text(data.decode("utf-8", errors="replace")), "text"
         elif content_type.startswith("text/") or name.endswith((".txt", ".csv", ".md")):

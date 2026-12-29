@@ -76,6 +76,7 @@ In the final run, every list, "latest" and summary question was fully correct. T
 | Gmail incremental sync with nothing new | 0.6 s |
 | Synthetic data generation (84 emails, Mistral) | 5.1 minutes |
 | OCR of a scanned page or table image | under 1 s per page; 2.6 s for an email with two OCR'd attachments |
+| Re-importing the Gmail test mailbox with every extension (8 emails: 2 recordings transcribed, 4 video key frames, 6 images described, 7 attachments read with OCR) | 168 s in total, 141 s of it parsing and media processing; questions afterwards take the usual 2–3 s once Mistral is reloaded |
 | Describing one image (vision model), first version | 166 s for a 1400 × 900 chart: the 6 GB vision model shared the 8 GB GPU with the embedding model, so part of it ran on the CPU. Images are now scaled to 896 pixels on their longest side, about a third of the visual tokens |
 
 The final run measured embedding throughput at 149 chunks/s, against 215–218 chunks/s in the two earlier runs. The vision model was still loaded in GPU memory when that benchmark ran, so the 215 chunks/s figure is the representative one. This shows the practical cost of sharing one 8 GB GPU between an LLM, a vision model and the embedding model.
@@ -112,7 +113,23 @@ Audio and video attachments (up to 25 MB and 30 minutes) are processed at import
 - **Video key frames** are found by sampling one frame per second and keeping it when more than 1% of its pixels changed clearly since the last key frame. Each key frame is stored as an image with its timestamp, and gets OCR plus a vision description.
 - **Answers point to the moment.** A transcript source links to the recording with `#t=<seconds>`, taken from the transcript line that best matches the question, so the browser starts playback there. A key-frame source links to the frame image.
 
-Test recording: a 43-second video with four slides and spoken narration, built so some facts are only spoken (who presents the demo) and others only shown (the remaining budget). Key frames were found at exactly the four slide changes (00:00, 00:08, 00:24, 00:32). The slide-only fact "Budget remaining: $61,300 of $92,000" was read from the 00:24 frame. A question about the spoken-only fact was answered from the transcript, with a link that starts playback at 00:15, where it is said.
+Test recording: a 43-second video with four slides and spoken narration, built so some facts are only spoken (who presents the demo) and others only shown (the remaining budget). Key frames were found at exactly the four slide changes (00:00, 00:08, 00:24, 00:32). The slide-only fact "Budget remaining: $61,300 of $92,000" was read from the 00:24 frame. A question about the spoken-only fact was answered from the transcript, with a link that starts playback at the moment it is said.
+
+On real Gmail, the video and a 10-second voice memo were sent with an email that mentions neither fact, and all three kinds of question were answered correctly:
+
+- **Spoken only:** "Who will present the portal demo at the steering meeting?" was answered "Leo Park ... on January 19th" from the video's transcript, with a link that starts playback at 0:16, where it is said.
+- **Shown only:** "How much budget is remaining?" was answered "$61,300" from the key frame at 0:24, with a link to that frame image.
+- **Voice memo:** "When is the vendor call with Northgate?" was answered "Thursday at 3pm", with a link to 0:02 in the memo.
+
+Whisper transcribed the synthesized narration correctly, including the names Leo Park and Northgate.
+
+## Google Drive bonus
+
+Drive files are imported through the same pipeline as attachments, after converting Google's formats (Docs to Word, Sheets to Excel, Slides to PDF, Drawings to PNG). It was tested against a simulated Drive containing one file of each Google format, an uploaded scanned PDF, a PowerPoint file, a folder and a Google Form:
+
+- **Conversions.** The Doc's table kept its rows and columns; the Sheet's text included both of its sheets; the Drawing was described and read with OCR; and the scan was read with OCR. Folders and Forms were ignored. PowerPoint files were unsupported at first, so slide text and tables were added (`python-pptx`), since decks are common in Drive.
+- **On real Google Drive**, three files were imported in one pass: a Word document converted to a Google Doc, an Excel file converted to a Google Sheet, and an uploaded PowerPoint deck. Three questions, each answerable from only one file, were answered correctly, with links that open the file in Google Docs, Sheets or Slides: a renewal date from the Sheet's second row ("June 30, 2027"), an owner from the table in the Doc ("Ana Silva"), and an approver and deadline from a table in the deck ("Priya Raman, by January 22"). A second sync re-imported nothing.
+- **Sync behavior (simulated Drive).** First sync: all six files imported. Second sync with no changes: nothing imported. After one file was edited, exactly that file was re-imported. After one was deleted, it was removed from the index. Without the Drive permission, the account reported "sign in again to grant Drive access" while its Gmail sync kept working.
 
 ## Challenges and solutions
 
@@ -128,7 +145,9 @@ Test recording: a 43-second video with four slides and spoken narration, built s
 10. **Key frames: the first change measure missed slide changes.** Averaging the pixel difference over a whole frame found only one key frame in a four-slide video: the slides shared a white background and layout, so changed text barely moved the average. *Solution:* measure the share of pixels that changed clearly (by more than 40 of 255 levels). New text counts strongly, compression noise does not, and all four slide changes were found.
 11. **The grid-line remover wiped out a slide.** It mistook a slide's solid coloured header band for table lines and erased the whole image before OCR. *Solution:* only erase *thin* runs of dark rows or columns (at most 8 pixels), as real table lines are. Solid blocks are left alone, and the table image and the scan still read correctly.
 12. **A library version mismatch broke transcription.** faster-whisper's built-in audio decoder passes PyAV an option (`metadata_errors`) that newer PyAV versions removed, so every transcription failed. Worse, the first version of the media code skipped failed transcripts silently, which hid the cause. *Solutions:* failures are now recorded in each attachment's status and printed in the import report. Audio is decoded directly with PyAV into the 16 kHz samples Whisper expects, which avoids the broken function rather than pinning an old library version.
-13. **Environment issues on Windows and WSL.** The Ollama installer needed `zstd`; pasting multi-line `sudo` commands swallowed lines into the password prompt; and cron runs only while WSL is running. Each is documented in the setup instructions.
+13. **Adding Drive access could have broken Gmail sync.** Stored Google sign-ins were granted Gmail access only. Had credential refreshes requested every configured scope, including the new Drive scope, Google would have refused them, and Gmail sync would have stopped for every existing account. *Solution:* refresh with exactly the scopes that were granted, and let Drive report its missing permission separately.
+14. **A one-second clock difference blocked Google sign-in.** Google's ID token was issued one second "in the future" according to the laptop's clock (WSL's clock drifts, especially after sleep), so verification rejected it as "used too early". *Solution:* accept up to 30 seconds of clock difference when verifying the token, the usual practice, rather than requiring perfectly synchronized clocks.
+15. **Environment issues on Windows and WSL.** The Ollama installer needed `zstd`; pasting multi-line `sudo` commands swallowed lines into the password prompt; and cron runs only while WSL is running. Each is documented in the setup instructions.
 
 ## Limitations
 

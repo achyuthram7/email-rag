@@ -107,11 +107,15 @@ GOOGLE_CLIENT_SECRETS = PROJECT_DIR / os.getenv("GOOGLE_CLIENT_SECRETS", "client
 GOOGLE_REDIRECT_URI = os.getenv("GOOGLE_REDIRECT_URI", f"{APP_BASE_URL}/auth/google/callback")
 GOOGLE_SCOPES = ["openid", "https://www.googleapis.com/auth/userinfo.email",
                  "https://www.googleapis.com/auth/userinfo.profile",
-                 "https://www.googleapis.com/auth/gmail.readonly"]
+                 "https://www.googleapis.com/auth/gmail.readonly",
+                 "https://www.googleapis.com/auth/drive.readonly"]
 TOKEN_ENCRYPTION_KEY = os.getenv("TOKEN_ENCRYPTION_KEY")
 # Which Gmail messages to import, and a cap on the first sync of a big mailbox
 GMAIL_QUERY = os.getenv("GMAIL_QUERY", "-in:spam -in:trash -in:drafts newer_than:2y")
 GMAIL_MAX_MESSAGES = int(os.getenv("GMAIL_MAX_MESSAGES", "500"))
+# Google Drive: which files to import (folders and trashed files never), and a cap
+DRIVE_QUERY = os.getenv("DRIVE_QUERY", "trashed = false and mimeType != 'application/vnd.google-apps.folder'")
+DRIVE_MAX_FILES = int(os.getenv("DRIVE_MAX_FILES", "200"))
 
 # Timing results are appended here for the evaluation report.
 METRICS_DIR = PROJECT_DIR / "data" / "metrics"

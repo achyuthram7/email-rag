@@ -22,7 +22,7 @@ from .chunking import chunk_email
 from .embeddings import embed_passages, get_model
 from .extract_text import MAX_ATTACHMENT_BYTES
 from .media import media_kind
-from .parsing import parse_email
+from .parsing import ParsedEmail, parse_email
 
 BATCH_SIZE = 50  # emails embedded together; bigger batches use the GPU better
 
@@ -121,7 +121,7 @@ def ingest_emails(conn, user_id, raw_emails, source):
     batch = []
     for raw, extra in raw_emails:
         started = time.perf_counter()
-        email = parse_email(raw)
+        email = raw if isinstance(raw, ParsedEmail) else parse_email(raw)  # Drive files arrive ready-made
         for name, value in extra.items():
             setattr(email, name, value)
         if email.message_id in known:

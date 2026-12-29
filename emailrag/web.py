@@ -20,7 +20,7 @@ from urllib.parse import quote
 from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from starlette.middleware.sessions import SessionMiddleware
 
-from . import auth, config, db, gmail_sync, google_auth
+from . import auth, config, db, drive_sync, gmail_sync, google_auth
 from .answering import answer_question
 from .embeddings import embed_query, get_model, get_reranker, rerank
 from .formatting import media_offset, sender_name, short_date
@@ -155,6 +155,7 @@ def start_sync(user_id):
             conn = db.connect()
             with pipeline_lock:
                 gmail_sync.sync_and_report(conn, user_id)
+                drive_sync.sync_and_report(conn, user_id)
             conn.close()
         finally:
             syncs_running.discard(user_id)
@@ -166,20 +167,24 @@ def start_sync(user_id):
 def gmail_panel(user_id):
     """Connection and sync status for users who signed in with Google ('' for others)."""
     conn = db.connect()
-    row = conn.execute("SELECT email, last_sync_at, last_sync_status FROM google_accounts "
-                       "WHERE user_id = %s", (user_id,)).fetchone()
+    row = conn.execute("SELECT email, last_sync_at, last_sync_status, drive_last_sync_at, "
+                       "drive_last_sync_status FROM google_accounts WHERE user_id = %s", (user_id,)).fetchone()
     conn.close()
     if row is None:
         return ""
-    email, last_sync, status = row
+    email, last_sync, status, drive_sync_at, drive_status = row
+
+    def describe(when, what):
+        return f"last sync {when.astimezone():%b %d, %H:%M}: {what}" if when else "not synced yet"
+
     if user_id in syncs_running:
         state = "Sync in progress... refresh this page in a minute."
-    elif last_sync:
-        state = f"Last sync {last_sync.astimezone():%b %d, %H:%M}: {status}"
     else:
-        state = "Not synced yet."
-    return f"""<div class="gmail">Gmail: <b>{html.escape(email)}</b> · {html.escape(state)}
-<form method="post" action="/sync" style="display:inline"> <button type="submit">Sync now</button></form></div>"""
+        state = (f"Gmail {html.escape(describe(last_sync, status))}<br>"
+                 f"Google Drive {html.escape(describe(drive_sync_at, drive_status))}")
+    return f"""<div class="gmail">Google account: <b>{html.escape(email)}</b>
+<form method="post" action="/sync" style="display:inline"> <button type="submit">Sync now</button></form>
+<br><span class="muted">{state}</span></div>"""
 
 
 @app.post("/sync")

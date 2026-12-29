@@ -34,3 +34,6 @@ pdfplumber
 
 # Extension: audio and video transcripts and key frames
 faster-whisper
+
+# Bonus: Google Drive (PowerPoint text and tables)
+python-pptx

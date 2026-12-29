@@ -78,7 +78,8 @@ def finish_sign_in(callback_url, state, code_verifier):
     flow.code_verifier = code_verifier
     flow.fetch_token(authorization_response=callback_url)
     credentials = flow.credentials
-    claims = id_token.verify_oauth2_token(credentials.id_token, Request(), _client_info()["client_id"])
+    claims = id_token.verify_oauth2_token(credentials.id_token, Request(), _client_info()["client_id"],
+                                          clock_skew_in_seconds=30)  # tolerate small clock drift (common in WSL)
     if not claims.get("email_verified"):
         raise ValueError("Google says this email address is not verified.")
     return {"sub": claims["sub"], "email": claims["email"].lower(),
@@ -127,8 +128,10 @@ def credentials_for(conn, user_id):
     if row is None:
         raise ValueError(f"{user_id} has not connected a Google account.")
     client = _client_info()
+    # No scopes on refresh: the access token then carries exactly what the user granted.
+    # (Asking for a scope they never granted, such as Drive before they re-consent,
+    # would make Google refuse the refresh, and Gmail sync would stop too.)
     return Credentials(
         token=None, refresh_token=decrypt(row[0]), token_uri=client["token_uri"],
         client_id=client["client_id"], client_secret=client["client_secret"],
-        scopes=config.GOOGLE_SCOPES,
     )

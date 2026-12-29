@@ -80,6 +80,14 @@ Isolation is enforced at four layers:
 
 `scripts/test_isolation.py` verifies all of this for every pair of users. It covers rows visible with no user set, opening others' emails by id, writing into others' accounts, and searching for each user's secret "canary" facts, including the raw candidates before reranking. As a negative control, the test fails loudly when row-level security is switched off.
 
+## Google Drive integration
+
+The same Google sign-in also requests read-only Drive access. Each Drive file becomes one document for its owner, stored like an email (`source = 'drive'`): the file name as its subject, the owner as its sender, the modification time as its date, and its Drive link as the source link. Row-level security, search, citations and the isolation test therefore cover Drive files with no extra code.
+
+- **Conversion.** Google's own formats are exported to formats the attachment pipeline reads: Docs to Word (keeping tables), Sheets to Excel (every sheet), Slides to PDF (slide text, with OCR for image-only slides) and Drawings to PNG (vision description and OCR). Uploaded PDFs, Office files (including PowerPoint), scans, images and recordings are downloaded as they are, so OCR, tables, image descriptions and transcripts all apply.
+- **Change tracking.** Each sync lists Drive and compares it with what is stored: new files are imported, files whose modification time changed are re-imported, and files no longer in Drive (deleted or trashed) are removed from the index, original file included.
+- **Graceful permission handling.** Credentials refresh with exactly the scopes the user granted. An account that signed in before Drive was added keeps syncing Gmail, and Drive reports "sign in again to grant Drive access" until the user does.
+
 ## Gmail integration
 
 Messages are fetched with `format="raw"`, so Gmail and `.mbox` share one parser, and attachments arrive inside the raw message with no extra API calls.

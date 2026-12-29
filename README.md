@@ -8,6 +8,7 @@ Several users share one system, and each can only ever reach their own emails. T
 
 - **Email ingestion** from standard `.mbox` files and directly from **Gmail** (Google sign-in, read-only access), including **attachments** (PDF, Word, Excel, text, HTML). Bodies and attachments are parsed, chunked and embedded.
 - **Original attachments kept, with OCR, tables and image descriptions**: each attachment is stored as the original file, which answers link to. Scanned PDFs and images are read with Tesseract OCR (grid lines are erased first, so tables keep their rows); tables in PDFs and Word files are kept as Markdown tables; and a local vision model (Qwen2.5-VL 7B) describes images and charts, so they are searchable even without text.
+- **Google Drive**: Drive files are imported as searchable documents through the same pipeline. Google Docs, Sheets, Slides and Drawings are converted to Word, Excel, PDF and PNG first; uploaded PDFs, Office files (including PowerPoint), scans, images and recordings are read as they are. Each sync imports new files, re-imports changed ones, and removes deleted ones. Answers link to the file in Drive.
 - **Audio and video**: speech in recordings is transcribed with timestamps (faster-whisper), and videos are split into key frames where the picture changes (new slides, new scenes). Each key frame is stored as an image with OCR and a description. Answers link to the exact moment in the recording.
 - **Hybrid retrieval**: semantic search (pgvector, HNSW) combined with BM25 keyword search through reciprocal rank fusion, then a cross-encoder reranker with a relevance cutoff.
 - **Query planning**: Mistral classifies each question (specific answer, list, latest email, summary) and extracts the sender and dates. "When did I last hear from..." becomes a date-sorted database query rather than a similarity search.
@@ -106,12 +107,12 @@ python scripts/evaluate.py
 uvicorn emailrag.web:app --port 8000        # then open http://localhost:8000
 ```
 
-### Gmail (optional)
+### Gmail and Google Drive (optional)
 
-1. Create a Google Cloud project, enable the Gmail API, add yourself as a test user, and create a **Web application** OAuth client with the redirect URI `http://localhost:8000/auth/google/callback`. Save its JSON as `client_secret.json` in the project folder.
+1. Create a Google Cloud project, enable the **Gmail API** and the **Google Drive API**, add the `gmail.readonly` and `drive.readonly` scopes under Data Access, add yourself as a test user, and create a **Web application** OAuth client with the redirect URI `http://localhost:8000/auth/google/callback`. Save its JSON as `client_secret.json` in the project folder.
 2. Add `TOKEN_ENCRYPTION_KEY` to `.env`. Generate one with `python -c "from cryptography.fernet import Fernet; print(Fernet.generate_key().decode())"`.
 3. Start the web interface and click **Sign in with Google**. The first sync starts automatically.
-4. Sync on demand with `python -m emailrag.gmail_sync --all`, or every 10 minutes with cron:
+4. Sync on demand with `python -m emailrag.gmail_sync --all` and `python -m emailrag.drive_sync --all`, or both every 10 minutes with cron:
    `(crontab -l; echo "*/10 * * * * $HOME/email-rag/scripts/sync.sh") | crontab -`
 
 ## Configuration
@@ -132,6 +133,7 @@ All settings live in `.env` (see `.env.example`):
 | `SCENE_CHANGE_THRESHOLD`, `MAX_KEY_FRAMES` | Key-frame detection: percent of pixels that must change (default 1.0), and a cap per video (default 10) |
 | `VISION_ENABLED`, `VISION_MODEL` | Image descriptions (defaults: on, `qwen2.5vl:7b`; `moondream` is a smaller, faster alternative) |
 | `GMAIL_QUERY`, `GMAIL_MAX_MESSAGES` | Which Gmail messages to import, and a cap for the first sync |
+| `DRIVE_QUERY`, `DRIVE_MAX_FILES` | Which Drive files to import (default: everything except folders and trash), and a cap (default 200) |
 
 ## Project structure
 
@@ -154,6 +156,7 @@ emailrag/            the application package
   auth.py, users.py  password hashing and user management
   google_auth.py     Google sign-in, encrypted tokens
   gmail_sync.py      Gmail import and incremental sync
+  drive_sync.py      Google Drive import: format conversion, change and deletion tracking
 scripts/             data generation, demo, isolation test, evaluation, cron wrapper
 db/init/             database schema and security policies
 data/synthetic/      example dataset (3 mailboxes) and answer key
