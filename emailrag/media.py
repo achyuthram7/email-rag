@@ -55,14 +55,37 @@ def _whisper(device):
                         compute_type="float16" if device == "cuda" else "int8")
 
 
+def decode_audio(path, rate=16000):
+    """Decode any audio or video file to 16 kHz mono samples, the format Whisper expects.
+
+    Done here rather than by faster-whisper, whose own decoder passes PyAV an
+    option (metadata_errors) that newer PyAV versions no longer accept.
+    """
+    import av
+    import numpy as np
+
+    resampler = av.AudioResampler(format="s16", layout="mono", rate=rate)
+    pieces = []
+    with av.open(path) as container:
+        if not container.streams.audio:
+            raise ValueError("the file has no audio track")
+        for frame in container.decode(container.streams.audio[0]):
+            pieces += [out.to_ndarray().reshape(-1) for out in resampler.resample(frame)]
+        pieces += [out.to_ndarray().reshape(-1) for out in resampler.resample(None)]  # flush
+    if not pieces:
+        raise ValueError("no audio could be decoded")
+    return np.concatenate(pieces).astype(np.float32) / 32768.0  # 16-bit samples -> -1.0 to 1.0
+
+
 def transcribe(path):
     """Returns (segments as (start, end, text), device used). Tries the GPU first in
     auto mode; if Whisper's GPU libraries are missing, it falls back to the CPU."""
+    audio = decode_audio(path)
     devices = ["cuda", "cpu"] if config.WHISPER_DEVICE == "auto" else [config.WHISPER_DEVICE]
     problem = None
     for device in devices:
         try:
-            segments, _ = _whisper(device).transcribe(path, vad_filter=True, beam_size=5)
+            segments, _ = _whisper(device).transcribe(audio, vad_filter=True, beam_size=5)
             return [(s.start, s.end, s.text.strip()) for s in segments if s.text.strip()], device
         except Exception as error:  # e.g. CUDA libraries for Whisper not installed
             problem = error
@@ -137,16 +160,19 @@ def process_media(filename, content_type, data):
         if seconds > config.MAX_MEDIA_MINUTES * 60:
             return None, None, f"longer than {config.MAX_MEDIA_MINUTES} minutes", []
 
-        methods, text = [], None
+        methods, text, problem = [], None, None
         try:
             segments, device = transcribe(file.name)
-        except Exception:  # no audio track, or Whisper unavailable: frames may still help
+        except Exception as error:  # no audio track, or Whisper unavailable: frames may still help
             segments, device = [], None
+            problem = f"{type(error).__name__}: {error}".replace("\n", " ")[:160]
         if segments:
             lines = [f"[{timestamp(start)}] {words}" for start, _, words in segments]
             text = (f"[Transcript of the {kind} {filename} ({timestamp(seconds)} long), "
                     f"with timestamps as minutes:seconds]\n" + "\n".join(lines))
             methods.append(f"transcript ({device})")
+        elif problem:
+            methods.append(f"no transcript ({problem})")  # recorded, so the cause is visible later
 
         frames = []
         if kind == "video":
@@ -159,5 +185,5 @@ def process_media(filename, content_type, data):
             if frames:
                 methods.append(f"{len(frames)} key frames")
     if text is None and not frames:
-        return None, None, "no speech or readable frames found", []
+        return None, None, f"no transcript: {problem}" if problem else "no speech found", []
     return text, " + ".join(methods), None, frames

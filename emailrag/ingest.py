@@ -130,9 +130,14 @@ def ingest_emails(conn, user_id, raw_emails, source):
             continue
         known.add(email.message_id)
         chunks, skipped, extraction = chunk_email(email)
+        for name, how in zip((a.filename for a in email.attachments), extraction):
+            if "no transcript (" in how:  # Whisper failed but frames were still used: say why
+                stats["skipped_attachments"].append({"subject": email.subject, "filename": name,
+                                                     "reason": how[how.index("no transcript"):].split(") +")[0] + ")"})
         stats["ocr_attachments"] += sum("ocr" in how for how in extraction)
         stats["described_images"] += sum("vision" in how for how in extraction)
-        stats["transcribed_media"] += sum("transcript" in how for how in extraction)
+        stats["transcribed_media"] += sum("transcript (" in how and "no transcript" not in how
+                                          for how in extraction)
         stats["key_frames"] += sum(how.startswith("video key frame") for how in extraction)
         stats["parse_seconds"] += time.perf_counter() - started
         stats["skipped_attachments"] += [
