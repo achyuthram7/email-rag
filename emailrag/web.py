@@ -23,7 +23,8 @@ from starlette.middleware.sessions import SessionMiddleware
 from . import auth, config, db, gmail_sync, google_auth
 from .answering import answer_question
 from .embeddings import embed_query, get_model, get_reranker, rerank
-from .formatting import sender_name, short_date
+from .formatting import media_offset, sender_name, short_date
+from .media import media_kind
 
 # One question (or Gmail sync) at a time: the GPU models and Ollama handle requests
 # in turn anyway, and this keeps the shared models safe from simultaneous use.
@@ -235,7 +236,10 @@ def ask(request: Request, question: str = Form(...)):
     sources = []
     for number in numbers:
         hit = result.sources[number - 1]
-        attachment = (f' (attachment: <a href="/attachments/{hit.attachment_id}">{html.escape(hit.filename)}</a>)'
+        offset = media_offset(hit.content, result.question) if media_kind(hit.filename) else None
+        moment = f"#t={offset}" if offset is not None else ""  # jump to the moment in the recording
+        attachment = (f' (attachment: <a href="/attachments/{hit.attachment_id}{moment}">'
+                      f'{html.escape(hit.filename)}</a>)'
                       if hit.kind == "attachment" and hit.attachment_id else
                       f" (attachment: {html.escape(hit.filename)})" if hit.kind == "attachment" else "")
         sources.append(
@@ -315,7 +319,8 @@ Date: {short_date(sent_at)}{"<br>Attached: " + files if files else ""}</p>
 # Attachments come from other people, so only images and PDFs open in the
 # browser; everything else downloads. The headers stop the browser from
 # guessing types or running scripts inside a file.
-INLINE_TYPES = {"image/png", "image/jpeg", "image/gif", "image/webp", "application/pdf"}
+INLINE_TYPES = {"image/png", "image/jpeg", "image/gif", "image/webp", "application/pdf",
+                "audio/mpeg", "audio/wav", "audio/x-wav", "audio/ogg", "audio/mp4", "video/mp4", "video/webm"}
 
 
 @app.get("/attachments/{attachment_id}")

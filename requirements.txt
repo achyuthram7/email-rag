@@ -31,3 +31,6 @@ cryptography
 pytesseract
 pypdfium2
 pdfplumber
+
+# Extension: audio and video transcripts and key frames
+faster-whisper

@@ -21,6 +21,7 @@ from . import config, db
 from .chunking import chunk_email
 from .embeddings import embed_passages, get_model
 from .extract_text import MAX_ATTACHMENT_BYTES
+from .media import media_kind
 from .parsing import parse_email
 
 BATCH_SIZE = 50  # emails embedded together; bigger batches use the GPU better
@@ -62,7 +63,9 @@ def store_email(conn, user_id, email, source, chunks, vectors, extraction):
                          (f"{config.APP_BASE_URL}/emails/{email_id}", email_id))
         attachment_ids = []  # keep the original files, so answers can show them
         for attachment, how in zip(email.attachments, extraction):
-            keep = len(attachment.data) <= MAX_ATTACHMENT_BYTES
+            limit = (config.MAX_MEDIA_BYTES if media_kind(attachment.filename, attachment.content_type)
+                     else MAX_ATTACHMENT_BYTES)
+            keep = len(attachment.data) <= limit
             attachment_ids.append(conn.execute(
                 """INSERT INTO attachments (user_id, email_id, filename, content_type, size_bytes, data, extraction)
                    VALUES (%s, %s, %s, %s, %s, %s, %s) RETURNING id""",
@@ -91,6 +94,7 @@ def ingest_emails(conn, user_id, raw_emails, source):
     """
     stats = {"user": user_id, "source": source, "new_emails": 0, "already_stored": 0,
              "body_chunks": 0, "attachment_chunks": 0, "ocr_attachments": 0, "described_images": 0,
+             "transcribed_media": 0, "key_frames": 0,
              "skipped_attachments": [],
              "parse_seconds": 0.0, "embed_seconds": 0.0, "db_seconds": 0.0}
     known = existing_message_ids(conn, user_id)
@@ -128,6 +132,8 @@ def ingest_emails(conn, user_id, raw_emails, source):
         chunks, skipped, extraction = chunk_email(email)
         stats["ocr_attachments"] += sum("ocr" in how for how in extraction)
         stats["described_images"] += sum("vision" in how for how in extraction)
+        stats["transcribed_media"] += sum("transcript" in how for how in extraction)
+        stats["key_frames"] += sum(how.startswith("video key frame") for how in extraction)
         stats["parse_seconds"] += time.perf_counter() - started
         stats["skipped_attachments"] += [
             {"subject": email.subject, "filename": name, "reason": reason} for name, reason in skipped
@@ -150,7 +156,9 @@ def print_report(stats):
           f"{stats['attachment_chunks']} from attachments)"
           + (f" | {stats['ocr_attachments']} attachments read with OCR" if stats["ocr_attachments"] else "")
           + (f" | {stats['described_images']} image{'s' if stats['described_images'] != 1 else ''} described"
-             if stats["described_images"] else ""))
+             if stats["described_images"] else "")
+          + (f" | {stats['transcribed_media']} recordings transcribed" if stats["transcribed_media"] else "")
+          + (f" | {stats['key_frames']} video key frames" if stats["key_frames"] else ""))
     for item in stats["skipped_attachments"]:
         print(f"  Skipped attachment '{item['filename']}' in '{item['subject']}': {item['reason']}")
     print(f"  Model load: {stats['model_load_seconds']:.1f} s | parse and chunk: "

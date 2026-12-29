@@ -86,6 +86,18 @@ VISION_MIN_SIDE = int(os.getenv("VISION_MIN_SIDE", "150"))
 # Larger images are scaled down before description: fewer visual tokens, much faster
 VISION_MAX_SIDE = int(os.getenv("VISION_MAX_SIDE", "896"))
 
+# Audio and video attachments: speech is transcribed with faster-whisper; for
+# videos, a frame is sampled every FRAME_SAMPLE_SECONDS and kept as a key frame
+# when more than SCENE_CHANGE_THRESHOLD percent of its pixels changed clearly
+# since the last key frame. Key frames get OCR and a vision description.
+WHISPER_MODEL = os.getenv("WHISPER_MODEL", "small")
+WHISPER_DEVICE = os.getenv("WHISPER_DEVICE", "auto")  # auto: GPU if its libraries work, else CPU
+FRAME_SAMPLE_SECONDS = float(os.getenv("FRAME_SAMPLE_SECONDS", "1"))
+SCENE_CHANGE_THRESHOLD = float(os.getenv("SCENE_CHANGE_THRESHOLD", "1.0"))
+MAX_KEY_FRAMES = int(os.getenv("MAX_KEY_FRAMES", "10"))
+MAX_MEDIA_MINUTES = int(os.getenv("MAX_MEDIA_MINUTES", "30"))
+MAX_MEDIA_BYTES = 25 * 1024 * 1024  # Gmail's attachment limit
+
 # Links for emails that only exist locally (not in Gmail) point to this app.
 APP_BASE_URL = os.getenv("APP_BASE_URL", "http://localhost:8000")
 

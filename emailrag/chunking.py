@@ -7,6 +7,8 @@ match on the sender's name.
 
 from . import config
 from .extract_text import attachment_to_text
+from .media import media_kind, process_media
+from .parsing import Attachment
 
 
 def split_text(text, max_words=config.CHUNK_WORDS, overlap_words=config.CHUNK_OVERLAP_WORDS):
@@ -66,6 +68,9 @@ def chunk_email(email):
             attachments, attachment_index (the attachment's position in the email).
     skipped: (filename, reason) for attachments that could not be read.
     extraction: for every attachment, how its text was obtained or why it was skipped.
+
+    Video key frames are added to email.attachments as images (after the email's
+    own attachments), so they are stored and can be shown with their timestamp.
     """
     chunks, skipped, extraction = [], [], []
 
@@ -74,15 +79,31 @@ def chunk_email(email):
         content = f"{make_header(email)}\n\n{part}".strip()
         chunks.append({"kind": "body", "filename": None, "content": content, "attachment_index": None})
 
+    frames = []  # key frames from videos, stored after the email's own attachments
     for index, attachment in enumerate(email.attachments):
-        text, method, reason = attachment_to_text(attachment.filename, attachment.content_type, attachment.data)
-        if text is None:
+        if media_kind(attachment.filename, attachment.content_type):
+            text, method, reason, found = process_media(attachment.filename, attachment.content_type,
+                                                        attachment.data)
+            frames += found
+        else:
+            text, method, reason = attachment_to_text(attachment.filename, attachment.content_type,
+                                                      attachment.data)
+        if method is None:
             skipped.append((attachment.filename, reason))
             extraction.append(f"skipped: {reason}")
             continue
         extraction.append(method)
         header = make_header(email, attachment.filename)
-        for part in split_text(text):
+        for part in split_text(text or ""):
             chunks.append({"kind": "attachment", "filename": attachment.filename,
                            "content": f"{header}\n\n{part}", "attachment_index": index})
+
+    for frame in frames:
+        email.attachments.append(Attachment(frame.filename, "image/png", frame.png))
+        extraction.append(frame.method)
+        header = make_header(email, frame.filename)
+        for part in split_text(frame.text):
+            chunks.append({"kind": "attachment", "filename": frame.filename,
+                           "content": f"{header}\n\n{part}",
+                           "attachment_index": len(email.attachments) - 1})
     return chunks, skipped, extraction

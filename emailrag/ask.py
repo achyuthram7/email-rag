@@ -20,7 +20,8 @@ from datetime import datetime, timezone
 from . import config, db
 from .answering import answer_question
 from .embeddings import embed_query, get_model, get_reranker, rerank
-from .formatting import sender_name, short_date
+from .formatting import media_offset, sender_name, short_date
+from .media import media_kind
 
 
 def print_result(result, debug):
@@ -51,7 +52,9 @@ def print_result(result, debug):
                   f"{short_date(hit.sent_at)}")
             print(f"       {hit.link}")
             if hit.attachment_id:
-                print(f"       original file: {config.APP_BASE_URL}/attachments/{hit.attachment_id}")
+                offset = media_offset(hit.content, result.question) if media_kind(hit.filename) else None
+                moment = f"#t={offset}" if offset is not None else ""  # browsers start playback here
+                print(f"       original file: {config.APP_BASE_URL}/attachments/{hit.attachment_id}{moment}")
 
     t, g = result.timings, result.generation
     search = (f"search {t['retrieval_seconds']:.2f} s (semantic {t.get('semantic_seconds', 0):.2f}, "

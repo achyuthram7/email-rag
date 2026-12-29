@@ -104,6 +104,16 @@ Attachments are now kept as original files (in a row-level-secured `attachments`
 
 On a test "scan" with noise, blur and a 0.6° tilt, OCR read every fact correctly (purchase order number, amount, payment terms, signatory, date) in under a second. On a photographed table, every row came back intact once grid lines were erased (see challenge 9). On real Gmail, a bar chart sent with an email that names no category or amount was described correctly (every category, with close estimates: Development about $52,000 down to Security review about $5,000). Both "Which category takes the largest share of the budget?" (Development) and "Which category is smallest?" (Security review) were answered correctly from that description alone. A scanned purchase order and a table image sent the same way were also answered correctly: "Net 45" from the scan, and the load-testing owner from the table. The same chart also showed why descriptions matter: OCR on its own recovered only garbled labels and axis ticks, while the chart's meaning (which category is largest) is in the bar heights, which only a vision model can read. Each attachment records how its text was obtained (`text`, `tables`, `ocr`, `vision`, or why it was skipped). OCR text and descriptions are each labeled, so the LLM knows the first may contain recognition errors and the second is a model's interpretation.
 
+## Media extension: transcripts and key frames
+
+Audio and video attachments (up to 25 MB and 30 minutes) are processed at import time:
+
+- **Speech** is transcribed with faster-whisper into lines with `[mm:ss]` timestamps.
+- **Video key frames** are found by sampling one frame per second and keeping it when more than 1% of its pixels changed clearly since the last key frame. Each key frame is stored as an image with its timestamp, and gets OCR plus a vision description.
+- **Answers point to the moment.** A transcript source links to the recording with `#t=<seconds>`, taken from the transcript line that best matches the question, so the browser starts playback there. A key-frame source links to the frame image.
+
+Test recording: a 43-second video with four slides and spoken narration, built so some facts are only spoken (who presents the demo) and others only shown (the remaining budget). Key frames were found at exactly the four slide changes (00:00, 00:08, 00:24, 00:32). The slide-only fact "Budget remaining: $61,300 of $92,000" was read from the 00:24 frame. A question about the spoken-only fact was answered from the transcript, with a link that starts playback at 00:15, where it is said.
+
 ## Challenges and solutions
 
 1. **List answers copied whole emails.** Asked for a one-line-per-email list, Mistral reproduced the full emails (599 tokens, 12.6 s). *Solution:* the model now returns only one-sentence summaries as schema-constrained JSON, and Python builds the list. The same question then took 2.9 s.
@@ -115,7 +125,9 @@ On a test "scan" with noise, blur and a 0.6° tilt, OCR read every fact correctl
 7. **Row-level security and vector indexes.** An HNSW index proposes candidates before row-level security filters them, which can leave one user with too few results. *Solution:* a wider search (`hnsw.ef_search = 200`) and pgvector's iterative index scan.
 8. **Gmail sync timing.** Messages that arrive while a sync runs could be missed. *Solution:* take the history checkpoint before listing (duplicates are skipped by a unique constraint), and fall back to a full listing when the checkpoint expires.
 9. **OCR lost a table column.** On a photographed table, Tesseract's layout analysis was confused by the grid lines and dropped the owner column entirely; no page-layout mode recovered it. *Solution:* erase long horizontal and vertical lines before OCR. When lines are found (meaning the image contains a table), read it as one block, row by row. The whole table then came back with every row intact, and ordinary scans are unaffected because they have no grid lines.
-10. **Environment issues on Windows and WSL.** The Ollama installer needed `zstd`; pasting multi-line `sudo` commands swallowed lines into the password prompt; and cron runs only while WSL is running. Each is documented in the setup instructions.
+10. **Key frames: the first change measure missed slide changes.** Averaging the pixel difference over a whole frame found only one key frame in a four-slide video: the slides shared a white background and layout, so changed text barely moved the average. *Solution:* measure the share of pixels that changed clearly (by more than 40 of 255 levels). New text counts strongly, compression noise does not, and all four slide changes were found.
+11. **The grid-line remover wiped out a slide.** It mistook a slide's solid coloured header band for table lines and erased the whole image before OCR. *Solution:* only erase *thin* runs of dark rows or columns (at most 8 pixels), as real table lines are. Solid blocks are left alone, and the table image and the scan still read correctly.
+12. **Environment issues on Windows and WSL.** The Ollama installer needed `zstd`; pasting multi-line `sudo` commands swallowed lines into the password prompt; and cron runs only while WSL is running. Each is documented in the setup instructions.
 
 ## Limitations
 
@@ -125,13 +137,14 @@ On a test "scan" with noise, blur and a 0.6° tilt, OCR read every fact correctl
 - **Weak reranking for broad topics.** The small reranker does not understand vague references ("the product" meaning Atlas X2).
 - **OCR and vision limits.** OCR handles printed scans and images of text and tables, but not handwriting, and its accuracy drops on low-resolution or heavily skewed scans. Vision descriptions can be vague or misread exact values from charts, so a description is an interpretation rather than a quote. Each image adds a few seconds to import, and on an 8 GB GPU the vision model and Mistral take turns in memory, so the first question after an import that described images is a cold start.
 - **Context cap on summaries.** Summaries are limited to about 3,500 words of sources; very broad topics would need map-reduce summarization.
+- **Media limits.** Whisper's `small` model can misspell names and struggles with heavy accents or noise. There is no speaker separation, so a transcript does not say who said what. Sampling one frame per second can miss very brief scenes, and videos are capped at 10 key frames, 30 minutes and 25 MB. The test narration was machine-synthesized, which is cleaner than real meeting audio.
 - **Gmail gaps.** Deleted Gmail messages are not removed locally; sign-ins expire weekly in Google's Testing mode; and cron runs only while WSL is running.
 - **Single-user-at-a-time web app.** It answers one question at a time, which is suitable for a local demo but not for many simultaneous users.
 
 ## Potential improvements and production considerations
 
 - **Better models:** compare a stronger reranker (`BAAI/bge-reranker-base`) and other LLMs (Qwen2.5 7B, Llama 3.1 8B) with `scripts/evaluate.py`. Model names are settings, so no code changes are needed.
-- **Richer content:** image embeddings (SigLIP) for visual similarity search; layout-aware table recognition for scanned tables (Docling); audio and video transcripts with timestamps (faster-whisper), with key video frames (scene detection).
+- **Richer content:** image embeddings (SigLIP) for visual similarity search; layout-aware table recognition for scanned tables (Docling); speaker separation for transcripts (who said what); a larger Whisper model for difficult audio.
 - **Better summaries and recall:** map-reduce summarization for large topics, and LLM query expansion for vague references.
 - **Scale:**
   - a vLLM server for concurrent users;

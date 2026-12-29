@@ -74,14 +74,28 @@ def remove_grid_lines(image):
 
     gray = np.array(image.convert("L"))
     dark = gray < 160
-    rows = dark.mean(axis=1) > 0.5                              # mostly dark rows
-    cols = dark.mean(axis=0) > 0.5 * dark.any(axis=1).mean()    # dark along most of the content height
+
+    def thin_runs(flags, max_width=8):
+        """Positions in runs of at most max_width: real lines are thin, while a solid
+        block (a slide's coloured header band) forms one wide run and is left alone."""
+        positions, start = [], None
+        for index, flag in enumerate(list(flags) + [False]):
+            if flag and start is None:
+                start = index
+            elif not flag and start is not None:
+                if index - start <= max_width:
+                    positions += range(start, index)
+                start = None
+        return positions
+
+    rows = thin_runs(dark.mean(axis=1) > 0.5)                             # thin, mostly dark rows
+    cols = thin_runs(dark.mean(axis=0) > 0.5 * dark.any(axis=1).mean())   # thin, tall dark columns
     cleaned = gray.copy()
-    for index in np.flatnonzero(rows):
+    for index in rows:
         cleaned[max(index - 2, 0): index + 3, :] = 255          # lines can be a few pixels thick
-    for index in np.flatnonzero(cols):
+    for index in cols:
         cleaned[:, max(index - 2, 0): index + 3] = 255
-    return Image.fromarray(cleaned), bool(rows.any() or cols.any())
+    return Image.fromarray(cleaned), bool(rows or cols)
 
 
 def ocr_image(image):
