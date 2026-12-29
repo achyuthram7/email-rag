@@ -1,16 +1,33 @@
-"""Convert attachments (PDF, Word, Excel, text, HTML) into plain text for searching."""
+"""Convert attachments into searchable text, and report how it was done.
+
+  PDF     text layer via pdfplumber, tables kept as Markdown tables; pages
+          without a text layer (scans) are rendered and read with OCR
+  Images  OCR with Tesseract (PNG, JPEG, TIFF, BMP, GIF, WebP)
+  Word    paragraphs, and tables as Markdown tables
+  Excel   every sheet, one row per line
+  Text    plain text, CSV, Markdown; HTML with tags removed
+
+The original file is stored separately (attachments table), so answers can
+link to the real document; this text is only what makes it searchable.
+"""
 
 import io
+import shutil
 
 from bs4 import BeautifulSoup
 from docx import Document
 from openpyxl import load_workbook
-from pypdf import PdfReader
+
+from . import config
 
 MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024  # skip anything larger than 10 MB
-
-
+IMAGE_TYPES = (".png", ".jpg", ".jpeg", ".tif", ".tiff", ".bmp", ".gif", ".webp")
 BLOCK_TAGS = ["p", "div", "li", "tr", "table", "blockquote", "h1", "h2", "h3", "h4", "h5", "h6"]
+
+
+def ocr_available():
+    """True if OCR is switched on and the Tesseract program is installed."""
+    return config.OCR_ENABLED and shutil.which("tesseract") is not None
 
 
 def html_to_text(html, strip_quotes=False):
@@ -34,18 +51,84 @@ def html_to_text(html, strip_quotes=False):
     return "\n".join(line for line in lines if line)
 
 
+def markdown_table(rows):
+    """Rows of cells -> a Markdown table, which keeps rows and columns readable for the LLM."""
+    rows = [[" ".join(str(cell or "").split()) for cell in row] for row in rows if any(row)]
+    if not rows:
+        return ""
+    width = max(len(row) for row in rows)
+    rows = [row + [""] * (width - len(row)) for row in rows]
+    lines = ["| " + " | ".join(rows[0]) + " |", "|" + "---|" * width]
+    lines += ["| " + " | ".join(row) + " |" for row in rows[1:]]
+    return "\n".join(lines)
+
+
+def remove_grid_lines(image):
+    """Erase long horizontal and vertical lines (table borders), which confuse
+    OCR layout analysis. Returns (cleaned image, True if any lines were found)."""
+    import numpy as np
+    from PIL import Image
+
+    gray = np.array(image.convert("L"))
+    dark = gray < 160
+    rows = dark.mean(axis=1) > 0.5                              # mostly dark rows
+    cols = dark.mean(axis=0) > 0.5 * dark.any(axis=1).mean()    # dark along most of the content height
+    cleaned = gray.copy()
+    for index in np.flatnonzero(rows):
+        cleaned[max(index - 2, 0): index + 3, :] = 255          # lines can be a few pixels thick
+    for index in np.flatnonzero(cols):
+        cleaned[:, max(index - 2, 0): index + 3] = 255
+    return Image.fromarray(cleaned), bool(rows.any() or cols.any())
+
+
+def ocr_image(image):
+    """Read text from an image. Tables (detected by their grid lines) are read row
+    by row after erasing the lines, so each row's cells stay together."""
+    import pytesseract  # imported here so the app still runs where OCR is not installed
+
+    cleaned, has_grid = remove_grid_lines(image)
+    mode = "--psm 6" if has_grid else "--psm 3"  # 6: one uniform block, read row by row
+    return pytesseract.image_to_string(cleaned if has_grid else image, lang=config.OCR_LANGUAGE, config=mode)
+
+
 def _pdf_text(data):
-    reader = PdfReader(io.BytesIO(data))
-    return "\n".join(page.extract_text() or "" for page in reader.pages)
+    """Returns (text, method). Text pages are read directly; scanned pages use OCR."""
+    import pdfplumber
+    parts, methods = [], set()
+    with pdfplumber.open(io.BytesIO(data)) as pdf:
+        for number, page in enumerate(pdf.pages[: config.MAX_PDF_PAGES], start=1):
+            text = page.extract_text() or ""
+            if len(text.strip()) >= 20:  # a real text layer
+                methods.add("text")
+                parts.append(text)
+                for table in page.extract_tables():
+                    table_text = markdown_table(table)
+                    if table_text:
+                        methods.add("tables")
+                        parts.append(f"Table on page {number}:\n{table_text}")
+            elif ocr_available():  # no text layer: a scanned page
+                import pypdfium2
+                image = pypdfium2.PdfDocument(data)[number - 1].render(scale=config.OCR_SCALE).to_pil()
+                methods.add("ocr")
+                parts.append(ocr_image(image))
+    return "\n\n".join(parts), "+".join(sorted(methods)) or "text"
+
+
+def _image_text(data):
+    from PIL import Image
+    if not ocr_available():
+        return "", "ocr unavailable"
+    image = Image.open(io.BytesIO(data))
+    image.seek(0)  # first frame of an animated GIF
+    return ocr_image(image.convert("RGB")), "ocr"
 
 
 def _docx_text(data):
     document = Document(io.BytesIO(data))
     parts = [paragraph.text for paragraph in document.paragraphs]
     for table in document.tables:
-        for row in table.rows:
-            parts.append(" | ".join(cell.text for cell in row.cells))
-    return "\n".join(parts)
+        parts.append(markdown_table([[cell.text for cell in row.cells] for row in table.rows]))
+    return "\n".join(parts), "text"
 
 
 def _xlsx_text(data):
@@ -57,30 +140,38 @@ def _xlsx_text(data):
             cells = [str(cell) for cell in row if cell is not None]
             if cells:
                 lines.append(" | ".join(cells))
-    return "\n".join(lines)
+    return "\n".join(lines), "text"
 
 
 def attachment_to_text(filename, content_type, data):
-    """Return (text, None) if the attachment was read, or (None, reason) if it was skipped."""
+    """Return (text, method, None) when the attachment was read, or (None, None, reason) when skipped.
+
+    method says how the text was obtained, e.g. "text", "text+tables" or "ocr".
+    """
     name = (filename or "").lower()
     if len(data) > MAX_ATTACHMENT_BYTES:
-        return None, "larger than 10 MB"
+        return None, None, "larger than 10 MB"
     try:
         if name.endswith(".pdf") or content_type == "application/pdf":
-            text = _pdf_text(data)
+            text, method = _pdf_text(data)
+        elif name.endswith(IMAGE_TYPES) or content_type.startswith("image/"):
+            text, method = _image_text(data)
         elif name.endswith(".docx"):
-            text = _docx_text(data)
+            text, method = _docx_text(data)
         elif name.endswith(".xlsx"):
-            text = _xlsx_text(data)
+            text, method = _xlsx_text(data)
         elif name.endswith((".html", ".htm")) or content_type == "text/html":
-            text = html_to_text(data.decode("utf-8", errors="replace"))
+            text, method = html_to_text(data.decode("utf-8", errors="replace")), "text"
         elif content_type.startswith("text/") or name.endswith((".txt", ".csv", ".md")):
-            text = data.decode("utf-8", errors="replace")
+            text, method = data.decode("utf-8", errors="replace"), "text"
         else:
-            return None, f"unsupported type ({content_type})"
+            return None, None, f"unsupported type ({content_type})"
     except Exception as error:  # one broken file must not stop the whole import
-        return None, f"could not be read ({type(error).__name__})"
+        return None, None, f"could not be read ({type(error).__name__})"
     text = text.strip()
     if not text:
-        return None, "no text found (it may be a scanned image)"
-    return text, None
+        reason = "no text found" if method != "ocr unavailable" else "image, but OCR is not installed"
+        return None, None, reason
+    if "ocr" in method:  # tell the LLM this text may contain recognition errors
+        text = "[Text recognized by OCR from a scanned page or image]\n" + text
+    return text, method, None

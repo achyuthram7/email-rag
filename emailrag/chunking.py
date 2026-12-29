@@ -60,25 +60,29 @@ def make_header(email, attachment_name=None):
 
 
 def chunk_email(email):
-    """Return (chunks, skipped) for one email.
+    """Return (chunks, skipped, extraction) for one email.
 
-    chunks: list of dicts with kind ('body' or 'attachment'), filename and content.
-    skipped: list of (filename, reason) for attachments that could not be read.
+    chunks: dicts with kind ('body' or 'attachment'), filename, content and, for
+            attachments, attachment_index (the attachment's position in the email).
+    skipped: (filename, reason) for attachments that could not be read.
+    extraction: for every attachment, how its text was obtained or why it was skipped.
     """
-    chunks, skipped = [], []
+    chunks, skipped, extraction = [], [], []
 
     body_parts = split_text(email.body) or [""]  # keep one chunk even for an empty body
     for part in body_parts:
         content = f"{make_header(email)}\n\n{part}".strip()
-        chunks.append({"kind": "body", "filename": None, "content": content})
+        chunks.append({"kind": "body", "filename": None, "content": content, "attachment_index": None})
 
-    for attachment in email.attachments:
-        text, reason = attachment_to_text(attachment.filename, attachment.content_type, attachment.data)
+    for index, attachment in enumerate(email.attachments):
+        text, method, reason = attachment_to_text(attachment.filename, attachment.content_type, attachment.data)
         if text is None:
             skipped.append((attachment.filename, reason))
+            extraction.append(f"skipped: {reason}")
             continue
+        extraction.append(method)
         header = make_header(email, attachment.filename)
         for part in split_text(text):
             chunks.append({"kind": "attachment", "filename": attachment.filename,
-                           "content": f"{header}\n\n{part}"})
-    return chunks, skipped
+                           "content": f"{header}\n\n{part}", "attachment_index": index})
+    return chunks, skipped, extraction

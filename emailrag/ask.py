@@ -29,7 +29,9 @@ def print_result(result, debug):
         print(f"\nPlan ({plan.planned_by}): intent={plan.intent} sender={plan.sender or '-'} "
               f"search_text={plan.search_text!r} after={plan.after or '-'} before={plan.before or '-'}")
         candidates = result.timings.get("candidates")
-        passed = f" ({len(result.sources)} kept from {candidates} candidates)" if candidates else ""
+        best = result.timings.get("best_rerank_score")
+        passed = (f" ({len(result.sources)} kept from {candidates} candidates, best score {best:.3f})"
+                  if candidates else "")
         print(f"Retrieved sources{passed}:")
         for number, hit in enumerate(result.sources, start=1):
             first_line = hit.content.split("\n\n", 1)[-1].replace("\n", " ")[:90]
@@ -48,6 +50,8 @@ def print_result(result, debug):
             print(f"  [{number}] {hit.subject}{attachment} | {sender_name(hit.sender)} | "
                   f"{short_date(hit.sent_at)}")
             print(f"       {hit.link}")
+            if hit.attachment_id:
+                print(f"       original file: {config.APP_BASE_URL}/attachments/{hit.attachment_id}")
 
     t, g = result.timings, result.generation
     search = (f"search {t['retrieval_seconds']:.2f} s (semantic {t.get('semantic_seconds', 0):.2f}, "

@@ -7,6 +7,7 @@ Several users share one system, and each can only ever reach their own emails. T
 ## Features
 
 - **Email ingestion** from standard `.mbox` files and directly from **Gmail** (Google sign-in, read-only access), including **attachments** (PDF, Word, Excel, text, HTML). Bodies and attachments are parsed, chunked and embedded.
+- **Original attachments kept, with OCR and tables**: each attachment is stored as the original file, which answers link to. Scanned PDFs and images are read with Tesseract OCR (grid lines are erased first, so tables keep their rows); tables in PDFs and Word files are kept as Markdown tables.
 - **Hybrid retrieval**: semantic search (pgvector, HNSW) combined with BM25 keyword search through reciprocal rank fusion, then a cross-encoder reranker with a relevance cutoff.
 - **Query planning**: Mistral classifies each question (specific answer, list, latest email, summary) and extracts the sender and dates. "When did I last hear from..." becomes a date-sorted database query rather than a similarity search.
 - **Cited answers**: every claim cites a numbered source, with a link to the original email (in Gmail, or in the local web viewer).
@@ -48,7 +49,7 @@ Design decisions and their reasons are in [docs/ARCHITECTURE.md](docs/ARCHITECTU
 - Linux, or Windows 11 with WSL2 (developed on Ubuntu 24.04 under WSL2)
 - An NVIDIA GPU with 8 GB of memory is recommended (developed on an RTX 4070 Laptop GPU); a CPU works, but slowly
 - 16 GB RAM, about 15 GB of free disk space
-- Docker, Python 3.12, and [Ollama](https://ollama.com)
+- Docker, Python 3.12, [Ollama](https://ollama.com), and Tesseract OCR (`sudo apt install tesseract-ocr`)
 
 ## Setup
 
@@ -64,8 +65,9 @@ docker compose up -d
 python3 -m venv .venv && source .venv/bin/activate
 pip install -r requirements.txt
 
-# 4. The local LLM
+# 4. The local LLM, and OCR for scanned attachments
 ollama pull mistral
+sudo apt install -y tesseract-ocr
 ```
 
 The embedding and reranking models download automatically on first use (about 530 MB). After that, set `HF_HUB_OFFLINE=1` in `.env` to run fully offline.
@@ -79,6 +81,10 @@ Recommended Ollama settings (memory-saving, and keeping Mistral loaded between q
 python -m emailrag.ingest --user alice data/synthetic/alice.mbox
 python -m emailrag.ingest --user bob data/synthetic/bob.mbox
 python -m emailrag.ingest --user carol data/synthetic/carol.mbox
+
+# Re-import with the latest attachment handling (OCR, tables, original files)
+python -m emailrag.ingest --user alice data/synthetic/alice.mbox --replace
+python -m emailrag.gmail_sync --user alice.test --rebuild
 
 # Ask questions (add --debug to see the plan and every retrieved source)
 python -m emailrag.ask --user alice "What did Sarah say about the Q4 budget?"
@@ -116,7 +122,8 @@ All settings live in `.env` (see `.env.example`):
 | `TOKEN_ENCRYPTION_KEY` | Encrypts stored Gmail refresh tokens |
 | `HF_HUB_OFFLINE` | Set to `1` once the models are downloaded |
 | `LLM_MODEL`, `EMBEDDING_MODEL`, `RERANK_MODEL` | Swap models (defaults: `mistral`, `BAAI/bge-base-en-v1.5`, `cross-encoder/ms-marco-MiniLM-L-6-v2`) |
-| `RERANK_MIN_SCORE` | Relevance cutoff for sources (default 0.01) |
+| `RERANK_MIN_SCORE` | Relevance cutoff for sources (default 0.01; lists and summaries use 0.001) |
+| `OCR_ENABLED`, `OCR_LANGUAGE` | OCR for scanned PDFs and images (defaults: on, `eng`) |
 | `GMAIL_QUERY`, `GMAIL_MAX_MESSAGES` | Which Gmail messages to import, and a cap for the first sync |
 
 ## Project structure

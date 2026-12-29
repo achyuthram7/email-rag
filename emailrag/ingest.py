@@ -4,6 +4,8 @@ Usage (from the project folder, with the virtual environment active):
     python -m emailrag.ingest --user alice data/synthetic/alice.mbox
 
 Running it again is safe: emails already stored for that user are skipped.
+Add --replace to delete this user's previously imported mbox emails first and
+import them fresh (for example after improving attachment extraction).
 Timing results are printed and appended to data/metrics/ingest_runs.jsonl.
 """
 
@@ -18,6 +20,7 @@ from pathlib import Path
 from . import config, db
 from .chunking import chunk_email
 from .embeddings import embed_passages, get_model
+from .extract_text import MAX_ATTACHMENT_BYTES
 from .parsing import parse_email
 
 BATCH_SIZE = 50  # emails embedded together; bigger batches use the GPU better
@@ -37,8 +40,8 @@ def existing_message_ids(conn, user_id):
     return {row[0] for row in rows}
 
 
-def store_email(conn, user_id, email, source, chunks, vectors):
-    """Insert one email and its chunks in a single transaction (all or nothing)."""
+def store_email(conn, user_id, email, source, chunks, vectors, extraction):
+    """Insert one email, its original attachments and its chunks in one transaction (all or nothing)."""
     with db.user_transaction(conn, user_id):
         row = conn.execute(
             """
@@ -57,13 +60,24 @@ def store_email(conn, user_id, email, source, chunks, vectors):
         if not email.link:  # local emails link to this app's email viewer
             conn.execute("UPDATE emails SET link = %s WHERE id = %s",
                          (f"{config.APP_BASE_URL}/emails/{email_id}", email_id))
+        attachment_ids = []  # keep the original files, so answers can show them
+        for attachment, how in zip(email.attachments, extraction):
+            keep = len(attachment.data) <= MAX_ATTACHMENT_BYTES
+            attachment_ids.append(conn.execute(
+                """INSERT INTO attachments (user_id, email_id, filename, content_type, size_bytes, data, extraction)
+                   VALUES (%s, %s, %s, %s, %s, %s, %s) RETURNING id""",
+                (user_id, email_id, attachment.filename, attachment.content_type, len(attachment.data),
+                 attachment.data if keep else None, how),
+            ).fetchone()[0])
         with conn.cursor() as cursor:
             cursor.executemany(
                 """
-                INSERT INTO chunks (user_id, email_id, chunk_index, kind, filename, content, embedding)
-                VALUES (%s, %s, %s, %s, %s, %s, %s)
+                INSERT INTO chunks (user_id, email_id, chunk_index, kind, filename, content, embedding,
+                                    attachment_id)
+                VALUES (%s, %s, %s, %s, %s, %s, %s, %s)
                 """,
-                [(user_id, email_id, index, chunk["kind"], chunk["filename"], chunk["content"], vector)
+                [(user_id, email_id, index, chunk["kind"], chunk["filename"], chunk["content"], vector,
+                  attachment_ids[chunk["attachment_index"]] if chunk["attachment_index"] is not None else None)
                  for index, (chunk, vector) in enumerate(zip(chunks, vectors))],
             )
     return True
@@ -76,22 +90,22 @@ def ingest_emails(conn, user_id, raw_emails, source):
     parser found, e.g. Gmail's own id, thread id and a link to open the email.
     """
     stats = {"user": user_id, "source": source, "new_emails": 0, "already_stored": 0,
-             "body_chunks": 0, "attachment_chunks": 0, "skipped_attachments": [],
+             "body_chunks": 0, "attachment_chunks": 0, "ocr_attachments": 0, "skipped_attachments": [],
              "parse_seconds": 0.0, "embed_seconds": 0.0, "db_seconds": 0.0}
     known = existing_message_ids(conn, user_id)
 
     def flush(batch):
         """Embed every chunk of a batch of emails in one go, then store each email."""
-        texts = [chunk["content"] for _, chunks in batch for chunk in chunks]
+        texts = [chunk["content"] for _, chunks, _ in batch for chunk in chunks]
         started = time.perf_counter()
         vectors = embed_passages(texts)
         stats["embed_seconds"] += time.perf_counter() - started
 
         started, position = time.perf_counter(), 0
-        for email, chunks in batch:
+        for email, chunks, extraction in batch:
             email_vectors = vectors[position : position + len(chunks)]
             position += len(chunks)
-            if store_email(conn, user_id, email, source, chunks, email_vectors):
+            if store_email(conn, user_id, email, source, chunks, email_vectors, extraction):
                 stats["new_emails"] += 1
                 for chunk in chunks:
                     stats[f"{chunk['kind']}_chunks"] += 1
@@ -110,12 +124,13 @@ def ingest_emails(conn, user_id, raw_emails, source):
             stats["parse_seconds"] += time.perf_counter() - started
             continue
         known.add(email.message_id)
-        chunks, skipped = chunk_email(email)
+        chunks, skipped, extraction = chunk_email(email)
+        stats["ocr_attachments"] += sum("ocr" in how for how in extraction)
         stats["parse_seconds"] += time.perf_counter() - started
         stats["skipped_attachments"] += [
             {"subject": email.subject, "filename": name, "reason": reason} for name, reason in skipped
         ]
-        batch.append((email, chunks))
+        batch.append((email, chunks, extraction))
         if len(batch) >= BATCH_SIZE:
             flush(batch)
             batch = []
@@ -130,7 +145,8 @@ def print_report(stats):
     print(f"\nUser {stats['user']}: {stats['new_emails']} new emails stored, "
           f"{stats['already_stored']} already stored")
     print(f"  Chunks: {chunks} ({stats['body_chunks']} from bodies, "
-          f"{stats['attachment_chunks']} from attachments)")
+          f"{stats['attachment_chunks']} from attachments)"
+          + (f" | {stats['ocr_attachments']} attachments read with OCR" if stats["ocr_attachments"] else ""))
     for item in stats["skipped_attachments"]:
         print(f"  Skipped attachment '{item['filename']}' in '{item['subject']}': {item['reason']}")
     print(f"  Model load: {stats['model_load_seconds']:.1f} s | parse and chunk: "
@@ -154,6 +170,8 @@ def main():
     )
     parser.add_argument("--user", required=True, help="user id, e.g. alice")
     parser.add_argument("mbox", type=Path, help="path to the .mbox file")
+    parser.add_argument("--replace", action="store_true",
+                        help="delete this user's mbox emails first, then import them fresh")
     args = parser.parse_args()
 
     if not args.mbox.exists():
@@ -161,6 +179,11 @@ def main():
     conn = db.connect()
     if not db.user_exists(conn, args.user):
         sys.exit(f"Unknown user '{args.user}'. Known users are listed in the users table.")
+
+    if args.replace:
+        with db.user_transaction(conn, args.user):  # chunks and attachments are deleted with their emails
+            deleted = conn.execute("DELETE FROM emails WHERE source = 'mbox'").rowcount
+        print(f"Deleted {deleted} previously imported emails for {args.user}.")
 
     total_started = time.perf_counter()
     started = time.perf_counter()

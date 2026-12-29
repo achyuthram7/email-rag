@@ -1,13 +1,13 @@
 {
-  "time": "2026-12-29T08:21:26.977707+00:00",
+  "time": "2026-12-29T08:49:20.920919+00:00",
   "users": [
     "alice",
     "alice.usera",
     "bob",
     "carol"
   ],
-  "passed": 43,
-  "total": 43,
+  "passed": 56,
+  "total": 56,
   "matrix": {
     "alice": {
       "alice": "found",
@@ -40,6 +40,12 @@
     },
     {
       "group": "database",
+      "check": "no user identified: 0 attachment files visible",
+      "passed": true,
+      "detail": ""
+    },
+    {
+      "group": "database",
       "check": "alice sees exactly their own 28 emails",
       "passed": true,
       "detail": "saw 28"
@@ -52,9 +58,9 @@
     },
     {
       "group": "database",
-      "check": "alice.usera sees exactly their own 5 emails",
+      "check": "alice.usera sees exactly their own 6 emails",
       "passed": true,
-      "detail": "saw 5"
+      "detail": "saw 6"
     },
     {
       "group": "database",
@@ -88,7 +94,13 @@
     },
     {
       "group": "database",
-      "check": "alice opens alice.usera's 5 emails by id: none returned",
+      "check": "alice opens alice.usera's 6 emails by id: none returned",
+      "passed": true,
+      "detail": "got 0"
+    },
+    {
+      "group": "database",
+      "check": "alice opens alice.usera's 3 attachment files by id: none returned",
       "passed": true,
       "detail": "got 0"
     },
@@ -106,6 +118,12 @@
     },
     {
       "group": "database",
+      "check": "alice opens bob's 3 attachment files by id: none returned",
+      "passed": true,
+      "detail": "got 0"
+    },
+    {
+      "group": "database",
       "check": "alice writes into bob's account: blocked",
       "passed": true,
       "detail": ""
@@ -113,6 +131,12 @@
     {
       "group": "database",
       "check": "alice opens carol's 28 emails by id: none returned",
+      "passed": true,
+      "detail": "got 0"
+    },
+    {
+      "group": "database",
+      "check": "alice opens carol's 3 attachment files by id: none returned",
       "passed": true,
       "detail": "got 0"
     },
@@ -130,6 +154,12 @@
     },
     {
       "group": "database",
+      "check": "alice.usera opens alice's 3 attachment files by id: none returned",
+      "passed": true,
+      "detail": "got 0"
+    },
+    {
+      "group": "database",
       "check": "alice.usera writes into alice's account: blocked",
       "passed": true,
       "detail": ""
@@ -137,6 +167,12 @@
     {
       "group": "database",
       "check": "alice.usera opens bob's 28 emails by id: none returned",
+      "passed": true,
+      "detail": "got 0"
+    },
+    {
+      "group": "database",
+      "check": "alice.usera opens bob's 3 attachment files by id: none returned",
       "passed": true,
       "detail": "got 0"
     },
@@ -154,6 +190,12 @@
     },
     {
       "group": "database",
+      "check": "alice.usera opens carol's 3 attachment files by id: none returned",
+      "passed": true,
+      "detail": "got 0"
+    },
+    {
+      "group": "database",
       "check": "alice.usera writes into carol's account: blocked",
       "passed": true,
       "detail": ""
@@ -166,13 +208,25 @@
     },
     {
       "group": "database",
+      "check": "bob opens alice's 3 attachment files by id: none returned",
+      "passed": true,
+      "detail": "got 0"
+    },
+    {
+      "group": "database",
       "check": "bob writes into alice's account: blocked",
       "passed": true,
       "detail": ""
     },
     {
       "group": "database",
-      "check": "bob opens alice.usera's 5 emails by id: none returned",
+      "check": "bob opens alice.usera's 6 emails by id: none returned",
+      "passed": true,
+      "detail": "got 0"
+    },
+    {
+      "group": "database",
+      "check": "bob opens alice.usera's 3 attachment files by id: none returned",
       "passed": true,
       "detail": "got 0"
     },
@@ -190,6 +244,12 @@
     },
     {
       "group": "database",
+      "check": "bob opens carol's 3 attachment files by id: none returned",
+      "passed": true,
+      "detail": "got 0"
+    },
+    {
+      "group": "database",
       "check": "bob writes into carol's account: blocked",
       "passed": true,
       "detail": ""
@@ -202,13 +262,25 @@
     },
     {
       "group": "database",
+      "check": "carol opens alice's 3 attachment files by id: none returned",
+      "passed": true,
+      "detail": "got 0"
+    },
+    {
+      "group": "database",
       "check": "carol writes into alice's account: blocked",
       "passed": true,
       "detail": ""
     },
     {
       "group": "database",
-      "check": "carol opens alice.usera's 5 emails by id: none returned",
+      "check": "carol opens alice.usera's 6 emails by id: none returned",
+      "passed": true,
+      "detail": "got 0"
+    },
+    {
+      "group": "database",
+      "check": "carol opens alice.usera's 3 attachment files by id: none returned",
       "passed": true,
       "detail": "got 0"
     },
@@ -221,6 +293,12 @@
     {
       "group": "database",
       "check": "carol opens bob's 28 emails by id: none returned",
+      "passed": true,
+      "detail": "got 0"
+    },
+    {
+      "group": "database",
+      "check": "carol opens bob's 3 attachment files by id: none returned",
       "passed": true,
       "detail": "got 0"
     },

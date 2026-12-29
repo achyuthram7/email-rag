@@ -64,9 +64,18 @@ CONTEXT_WORD_BUDGET = 3500
 # Sources the reranker rates below this relevance (0 to 1) are dropped, so an
 # unrelated question gets "not found" instead of an answer built on noise.
 RERANK_MIN_SCORE = float(os.getenv("RERANK_MIN_SCORE", "0.01"))
-# Summaries cover a broad topic ("the product launch"), which a search-trained
-# reranker scores low even for relevant emails, so they use a gentler cutoff.
+# Lists and summaries cover a broad topic ("the product launch", "the API
+# integration project"), which a search-trained reranker scores low even for
+# relevant emails, so they use a gentler cutoff. Mistral then leaves out
+# anything unrelated.
 RERANK_MIN_SCORE_SUMMARY = float(os.getenv("RERANK_MIN_SCORE_SUMMARY", "0.001"))
+
+# OCR for scanned PDF pages and images (needs the tesseract program installed).
+# OCR_SCALE renders PDF pages at 72 x scale dpi; 3 (216 dpi) reads small print well.
+OCR_ENABLED = os.getenv("OCR_ENABLED", "1") == "1"
+OCR_LANGUAGE = os.getenv("OCR_LANGUAGE", "eng")
+OCR_SCALE = float(os.getenv("OCR_SCALE", "3"))
+MAX_PDF_PAGES = int(os.getenv("MAX_PDF_PAGES", "30"))
 
 # Links for emails that only exist locally (not in Gmail) point to this app.
 APP_BASE_URL = os.getenv("APP_BASE_URL", "http://localhost:8000")

@@ -15,7 +15,9 @@ import threading
 from contextlib import asynccontextmanager
 
 from fastapi import FastAPI, Form, Request
-from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse
+from urllib.parse import quote
+
+from fastapi.responses import HTMLResponse, JSONResponse, RedirectResponse, Response
 from starlette.middleware.sessions import SessionMiddleware
 
 from . import auth, config, db, gmail_sync, google_auth
@@ -233,7 +235,9 @@ def ask(request: Request, question: str = Form(...)):
     sources = []
     for number in numbers:
         hit = result.sources[number - 1]
-        attachment = f" (attachment: {html.escape(hit.filename)})" if hit.kind == "attachment" else ""
+        attachment = (f' (attachment: <a href="/attachments/{hit.attachment_id}">{html.escape(hit.filename)}</a>)'
+                      if hit.kind == "attachment" and hit.attachment_id else
+                      f" (attachment: {html.escape(hit.filename)})" if hit.kind == "attachment" else "")
         sources.append(
             f'<div class="source" id="source-{number}">[{number}] '
             f'<a href="/emails/{hit.email_id}">{html.escape(hit.subject)}</a>{attachment} · '
@@ -289,7 +293,8 @@ def show_email(request: Request, email_id: int):
             "SELECT sender, recipients, subject, sent_at, body FROM emails WHERE id = %s", (email_id,)
         ).fetchone()
         attachments = conn.execute(
-            "SELECT DISTINCT filename FROM chunks WHERE email_id = %s AND kind = 'attachment'", (email_id,)
+            "SELECT id, filename, size_bytes, extraction, data IS NOT NULL FROM attachments "
+            "WHERE email_id = %s ORDER BY id", (email_id,)
         ).fetchall()
     conn.close()
     if email is None:
@@ -297,11 +302,44 @@ def show_email(request: Request, email_id: int):
         response.status_code = 404
         return response
     sender, recipients, subject, sent_at, body = email
-    files = ", ".join(html.escape(row[0]) for row in attachments)
+    files = ", ".join(
+        (f'<a href="/attachments/{file_id}">{html.escape(name)}</a>' if stored else html.escape(name))
+        + f' <span class="muted">({size // 1024 + 1} KB, {html.escape(how)})</span>'
+        for file_id, name, size, how, stored in attachments)
     return page(subject, f"""<h3>{html.escape(subject)}</h3>
 <p class="muted">From: {html.escape(sender)}<br>To: {html.escape(recipients)}<br>
 Date: {short_date(sent_at)}{"<br>Attached: " + files if files else ""}</p>
 <div class="email">{html.escape(body)}</div>""", user_id)
+
+
+# Attachments come from other people, so only images and PDFs open in the
+# browser; everything else downloads. The headers stop the browser from
+# guessing types or running scripts inside a file.
+INLINE_TYPES = {"image/png", "image/jpeg", "image/gif", "image/webp", "application/pdf"}
+
+
+@app.get("/attachments/{attachment_id}")
+def show_attachment(request: Request, attachment_id: int):
+    user_id = current_user(request)
+    if not user_id:
+        return RedirectResponse("/login", status_code=303)
+    conn = db.connect()
+    with db.user_transaction(conn, user_id):  # row-level security: only this user's files
+        row = conn.execute("SELECT filename, content_type, data FROM attachments WHERE id = %s",
+                           (attachment_id,)).fetchone()
+    conn.close()
+    if row is None or row[2] is None:
+        response = page("Not found", "<p>Attachment not found.</p>", user_id)
+        response.status_code = 404
+        return response
+    filename, content_type, data = row
+    disposition = "inline" if content_type in INLINE_TYPES else "attachment"
+    headers = {"Content-Disposition": f"{disposition}; filename*=UTF-8''{quote(filename)}",
+               "X-Content-Type-Options": "nosniff"}
+    if content_type != "application/pdf":  # the browser's PDF viewer does not work in a sandbox
+        headers["Content-Security-Policy"] = "sandbox"
+    media_type = content_type if disposition == "inline" else "application/octet-stream"
+    return Response(content=bytes(data), media_type=media_type, headers=headers)
 
 
 @app.get("/health")

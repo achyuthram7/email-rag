@@ -3,6 +3,7 @@
 Usage (from the project folder, with the virtual environment active):
     python -m emailrag.gmail_sync --user alice.test   # one connected user
     python -m emailrag.gmail_sync --all               # every connected account (what cron runs)
+    python -m emailrag.gmail_sync --user alice.test --rebuild   # delete and re-import that Gmail
 
 First run: lists the mailbox (up to GMAIL_MAX_MESSAGES messages matching
 GMAIL_QUERY) and imports them, attachments included.
@@ -159,6 +160,8 @@ def main():
     group = parser.add_mutually_exclusive_group(required=True)
     group.add_argument("--user", help="sync one user")
     group.add_argument("--all", action="store_true", help="sync every connected Google account")
+    parser.add_argument("--rebuild", action="store_true",
+                        help="delete the stored Gmail emails first, then import everything again")
     args = parser.parse_args()
 
     if not google_auth.is_configured():
@@ -172,6 +175,12 @@ def main():
         if not conn.execute("SELECT 1 FROM google_accounts WHERE user_id = %s", (args.user,)).fetchone():
             sys.exit(f"{args.user} has not connected a Google account.")
         users = [args.user]
+    if args.rebuild:
+        for user_id in users:
+            with db.user_transaction(conn, user_id):
+                deleted = conn.execute("DELETE FROM emails WHERE source = 'gmail'").rowcount
+            conn.execute("UPDATE google_accounts SET history_id = NULL WHERE user_id = %s", (user_id,))
+            print(f"Deleted {deleted} stored Gmail emails for {user_id}; re-importing.")
     results = [sync_and_report(conn, user_id) for user_id in users]
     conn.close()
     sys.exit(0 if all(results) else 1)

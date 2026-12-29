@@ -136,7 +136,7 @@ def retrieve(conn, user_id, question, plan, timings):
     filters = Filters(sender=plan.sender or None, after=plan.after, before=plan.before)
     query = plan.search_text or question
     rerank_query = question if plan.intent == "answer" else query
-    min_score = config.RERANK_MIN_SCORE_SUMMARY if plan.intent == "summarize" else None
+    min_score = config.RERANK_MIN_SCORE_SUMMARY if plan.intent in ("summarize", "list") else None
     keep = config.SOURCES_PER_INTENT[plan.intent]
     notes = []
 

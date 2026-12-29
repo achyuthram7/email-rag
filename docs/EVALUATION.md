@@ -20,42 +20,65 @@ Full results, including every answer that missed a fact, are in [evaluation_resu
 
 ## Results
 
-> **To fill in from the evaluation run** (`docs/evaluation_results_baseline.md`).
+Baseline run: 18 questions, models warm.
 
 | Metric | Result |
 |---|---|
-| Retrieval hit rate | _ |
-| Retrieval recall | _ |
-| Answer fact score | _ |
-| Fully correct answers | _ |
-| Planner accuracy | _ |
+| Retrieval hit rate (an expected email was retrieved) | 94% (17 of 18) |
+| Retrieval recall (share of expected emails retrieved) | 91% |
+| Answer fact score (share of expected facts in the answer) | 86% |
+| Fully correct answers (every expected fact present) | 78% (14 of 18) |
+| Planner chose the right question type | 100% (18 of 18) |
+
+| Question type | Questions | Retrieval recall | Fact score |
+|---|---|---|---|
+| Specific answer (incl. attachment and secret-project questions) | 9 | 93% | 83% |
+| List ("Show me emails...") | 3 | 67% | 67% |
+| Latest ("When did I last hear from...") | 3 | 100% | 100% |
+| Summary ("Summarize all conversations...") | 3 | 100% | 100% |
+
+### What the four misses show
+
+- **Three answers were correct but incomplete or phrased differently.** Alice's budget answer gave the requested $15,000 cut and the final $224,000 but left out the $10,000 actually cut. Her Project Falcon answer named SkyPerch but not the $1.2M. Bob's budget answer said the budget went "from $1.8M to $1.71M", which *is* the expected $90,000 saving, just not written as that number. These reflect the strictness of exact fact matching more than errors: none of them states anything false.
+- **One was a real retrieval failure.** For Bob, "Show me emails discussing the API integration project" found nothing. His emails describe a Payflow API *migration*; the small reranker scored them below the relevance cutoff, and every candidate was dropped. *Fix:* list questions now use the same gentler cutoff as summaries, which is safe because Mistral already leaves irrelevant entries out of lists. The debug output now also shows the best reranker score, so this kind of miss is visible immediately. Bob's rate-limit question shows the same vocabulary effect: the answer was correct, but only the PDF attachment was retrieved (33% recall), not the two emails around it.
+- **Latest and summary questions scored 100%.** The date-sorted database query answers "when did I last hear from" exactly, and whole-conversation expansion gave every summary all three expected facts.
 
 ## Performance
 
 | Measurement | Result |
 |---|---|
-| Embedding throughput (GPU, batch of 640 chunks) | _ chunks/s |
-| Retrieval latency, median (semantic + BM25 + rerank) | _ ms |
-| Answer generation speed | about 50 tokens/s (46–53 observed) |
-| Typical answer time, models warm | 1–3 s for specific questions; 3–8 s for summaries |
-| End-to-end question time, median (models warm) | _ s |
+| Embedding throughput (GPU, 640 chunks of about 99 words) | 215 chunks/s (2.98 s) |
+| Retrieval latency without the LLM, median (95th percentile) | 74 ms (86 ms): semantic 31 ms, BM25 3 ms, fusion and rerank 39 ms |
+| Answer generation speed | 48 tokens/s on average (45–53 observed) |
+| Answer generation, median (95th percentile) | 1.3 s (7.9 s); summaries generate about 350 tokens, so they take 6–9 s |
+| End-to-end question time, median (95th percentile), models warm | 2.3 s (8.8 s): planning 0.84 s, retrieval 0.07 s, generation 1.3 s |
 | First question after idle (Mistral loading into GPU) | 27–44 s |
-| Embedding and reranker model load | 12–24 s with `HF_HUB_OFFLINE=1` (15–32 s before) |
+| Embedding and reranker model load | 12–24 s with `HF_HUB_OFFLINE=1` (15–32 s before); 23.3 s in the evaluation run |
 | Ingestion of one 28-email mailbox (31 chunks) | embedding 0.4 s; parsing 0.3 s; database 0.4 s |
 | Gmail incremental sync with nothing new | 0.6 s |
 | Synthetic data generation (84 emails, Mistral) | 5.1 minutes |
 
 ## Multi-user isolation
 
-`scripts/test_isolation.py` passed all checks: 29 of 29 for the three synthetic users, and more once Gmail users are included. It checks:
+`scripts/test_isolation.py` passed all checks: 29 of 29 for the three synthetic users, and 43 of 43 once a real Gmail user was connected. Since original attachment files are now stored as well, it also checks those. It checks:
 
 - rows visible with no user identified (zero),
 - that each user sees exactly their own emails,
-- opening every other user's emails by id (none returned),
+- opening every other user's emails and attachment files by id (none returned),
 - writing into other users' accounts (blocked by the database),
 - searching for every user's secret project (found only by its owner, even among raw candidates before reranking).
 
 As a negative control, the test was run with row-level security switched off: every check failed. This shows the test genuinely detects leaks. In the web interface, opening another user's email returns 404.
+
+## Attachment extension: OCR, tables and original files
+
+Attachments are now kept as original files (in a row-level-secured `attachments` table) and linked from answers, so a user can open the real document, image or scan. Text extraction was extended:
+
+- **Scanned PDF pages** (no text layer) are rendered at 216 dpi and read with Tesseract OCR.
+- **Images** (PNG, JPEG, TIFF and others) are read with OCR. Images containing tables have their grid lines erased first, so rows stay together.
+- **Tables in PDFs and Word files** are kept as Markdown tables, preserving rows and columns.
+
+On a test "scan" with noise, blur and a 0.6° tilt, OCR read every fact correctly (purchase order number, amount, payment terms, signatory, date) in under a second. On a photographed table, every row came back intact once grid lines were erased (see challenge 9). Each attachment records how its text was obtained (`text`, `tables`, `ocr`, or why it was skipped), and OCR text is marked as such, so the LLM knows it may contain recognition errors.
 
 ## Challenges and solutions
 
@@ -67,7 +90,8 @@ As a negative control, the test was run with row-level security switched off: ev
 6. **Slow starts.** The embedding library contacted Hugging Face on every start, and Ollama unloaded Mistral after 5 idle minutes. *Solution:* `HF_HUB_OFFLINE=1`, which also proves the system runs offline; `OLLAMA_KEEP_ALIVE=30m`; and an interactive mode and web server that load the models once.
 7. **Row-level security and vector indexes.** An HNSW index proposes candidates before row-level security filters them, which can leave one user with too few results. *Solution:* a wider search (`hnsw.ef_search = 200`) and pgvector's iterative index scan.
 8. **Gmail sync timing.** Messages that arrive while a sync runs could be missed. *Solution:* take the history checkpoint before listing (duplicates are skipped by a unique constraint), and fall back to a full listing when the checkpoint expires.
-9. **Environment issues on Windows and WSL.** The Ollama installer needed `zstd`; pasting multi-line `sudo` commands swallowed lines into the password prompt; and cron runs only while WSL is running. Each is documented in the setup instructions.
+9. **OCR lost a table column.** On a photographed table, Tesseract's layout analysis was confused by the grid lines and dropped the owner column entirely; no page-layout mode recovered it. *Solution:* erase long horizontal and vertical lines before OCR. When lines are found (meaning the image contains a table), read it as one block, row by row. The whole table then came back with every row intact, and ordinary scans are unaffected because they have no grid lines.
+10. **Environment issues on Windows and WSL.** The Ollama installer needed `zstd`; pasting multi-line `sudo` commands swallowed lines into the password prompt; and cron runs only while WSL is running. Each is documented in the setup instructions.
 
 ## Limitations
 
@@ -75,7 +99,7 @@ As a negative control, the test was run with row-level security switched off: ev
 - **Strict fact matching.** Correct but differently phrased answers can score lower.
 - **7B model behavior.** It occasionally attaches numbers to the wrong thing, omits citations, or adds inferred details (it once added a year a document did not state).
 - **Weak reranking for broad topics.** The small reranker does not understand vague references ("the product" meaning Atlas X2).
-- **No OCR yet.** Scanned PDFs and images are skipped, and reported as skipped.
+- **OCR limits.** OCR handles printed scans and images of text and tables, but not handwriting, and its accuracy drops on low-resolution or heavily skewed scans. Photos and charts *without* text are stored but not yet searchable; that needs image descriptions or image embeddings.
 - **Context cap on summaries.** Summaries are limited to about 3,500 words of sources; very broad topics would need map-reduce summarization.
 - **Gmail gaps.** Deleted Gmail messages are not removed locally; sign-ins expire weekly in Google's Testing mode; and cron runs only while WSL is running.
 - **Single-user-at-a-time web app.** It answers one question at a time, which is suitable for a local demo but not for many simultaneous users.
@@ -83,7 +107,7 @@ As a negative control, the test was run with row-level security switched off: ev
 ## Potential improvements and production considerations
 
 - **Better models:** compare a stronger reranker (`BAAI/bge-reranker-base`) and other LLMs (Qwen2.5 7B, Llama 3.1 8B) with `scripts/evaluate.py`. Model names are settings, so no code changes are needed.
-- **Richer content:** OCR for scanned documents (Tesseract), table structure (Docling), image descriptions and image embeddings, and audio and video transcripts with timestamps.
+- **Richer content:** image descriptions (Florence-2) and image embeddings (SigLIP) for pictures and charts without text; layout-aware table recognition for scanned tables (Docling); audio and video transcripts with timestamps (faster-whisper), with key video frames (scene detection).
 - **Better summaries and recall:** map-reduce summarization for large topics, and LLM query expansion for vague references.
 - **Scale:**
   - a vLLM server for concurrent users;

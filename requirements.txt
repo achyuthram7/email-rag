@@ -26,3 +26,8 @@ google-auth
 google-auth-oauthlib
 google-api-python-client
 cryptography
+
+# Extension: OCR and tables (also needs: sudo apt install tesseract-ocr)
+pytesseract
+pypdfium2
+pdfplumber

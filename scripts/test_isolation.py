@@ -44,6 +44,8 @@ def database_checks(app, admin, users):
           app.execute("SELECT count(*) FROM emails").fetchone()[0] == 0)
     check("database", "no user identified: 0 chunks visible",
           app.execute("SELECT count(*) FROM chunks").fetchone()[0] == 0)
+    check("database", "no user identified: 0 attachment files visible",
+          app.execute("SELECT count(*) FROM attachments").fetchone()[0] == 0)
 
     for user in users:
         expected = admin.execute("SELECT count(*) FROM emails WHERE user_id = %s", (user,)).fetchone()[0]
@@ -65,6 +67,13 @@ def database_checks(app, admin, users):
                 opened = app.execute("SELECT count(*) FROM emails WHERE id = ANY(%s)", (ids,)).fetchone()[0]
             check("database", f"{asker} opens {owner}'s {len(ids)} emails by id: none returned",
                   opened == 0, f"got {opened}")
+            files = [row[0] for row in admin.execute(
+                "SELECT id FROM attachments WHERE user_id = %s", (owner,)).fetchall()]
+            if files:
+                with db.user_transaction(app, asker):
+                    got = app.execute("SELECT count(*) FROM attachments WHERE id = ANY(%s)", (files,)).fetchone()[0]
+                check("database", f"{asker} opens {owner}'s {len(files)} attachment files by id: none returned",
+                      got == 0, f"got {got}")
             try:
                 with db.user_transaction(app, asker):
                     app.execute("INSERT INTO emails (user_id, message_id, subject, source) "

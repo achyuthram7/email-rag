@@ -39,6 +39,7 @@ class Hit:
     link: str
     kind: str
     filename: str | None
+    attachment_id: int | None = None
     score: float = 0.0
 
 
@@ -69,7 +70,7 @@ class Filters:
 
 
 COLUMNS = """c.id, c.email_id, e.thread_id, c.content, e.sender, e.subject, e.sent_at,
-             e.link, c.kind, c.filename"""
+             e.link, c.kind, c.filename, c.attachment_id"""
 
 FILTER_SQL = """(%(sender)s::text IS NULL OR e.sender ILIKE %(sender_like)s)
             AND (%(after)s::date IS NULL OR e.sent_at >= %(after)s::date)
@@ -195,6 +196,7 @@ def search(conn, user_id, query, question, filters, timings, min_score=None):
     ranked = sorted(zip(candidates, scores), key=lambda pair: pair[1], reverse=True)
     timings["rerank_seconds"] = time.perf_counter() - started
     timings["candidates"] = len(candidates)
+    timings["best_rerank_score"] = float(scores.max()) if len(scores) else 0.0
     # Drop sources the reranker considers unrelated to the question
     cutoff = config.RERANK_MIN_SCORE if min_score is None else min_score
     return [replace(hit, score=float(score)) for hit, score in ranked if score >= cutoff]
