@@ -4,6 +4,8 @@ Ask questions about your email in plain English and get answers with links to th
 
 Several users share one system, and each can only ever reach their own emails. This is enforced by Postgres row-level security, not by application code alone.
 
+**Demo video:** [an 8-minute walkthrough](https://drive.google.com/file/d/1Zdgf3BO6XoFnYCGyYkhIdh4xwcB2IPEx/view?usp=sharing) with voice-over and captions, covering the example queries, multi-user isolation, Gmail and Google Drive sync, and attachments read with OCR, image descriptions and transcripts.
+
 ## Features
 
 - **Email ingestion** from standard `.mbox` files and directly from **Gmail** (Google sign-in, read-only access), including **attachments** (PDF, Word, Excel, text, HTML). Bodies and attachments are parsed, chunked and embedded.
