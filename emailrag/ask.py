@@ -12,6 +12,8 @@ Each question's timings are appended to data/metrics/queries.jsonl.
 """
 
 import argparse
+import shutil
+import textwrap
 import json
 import sys
 import time
@@ -22,6 +24,18 @@ from .answering import answer_question
 from .embeddings import embed_query, get_model, get_reranker, rerank
 from .formatting import media_offset, sender_name, short_date
 from .media import media_kind
+
+
+def wrap_for_terminal(text):
+    """Wrap long lines a few characters short of the terminal's width. Some terminals
+    (VS Code's included) hide the last column under the scrollbar."""
+    width = max(40, shutil.get_terminal_size((100, 24)).columns - 4)
+    lines = []
+    for line in text.splitlines():
+        head = line.split(" ", 1)[0]
+        indent = "  " if head == "-" else (" " * (len(head) + 1) if head[:-1].isdigit() and head.endswith(".") else "")
+        lines.append(textwrap.fill(line, width, subsequent_indent=indent) if len(line) > width else line)
+    return "\n".join(lines)
 
 
 def print_result(result, debug):
@@ -38,7 +52,7 @@ def print_result(result, debug):
             first_line = hit.content.split("\n\n", 1)[-1].replace("\n", " ")[:90]
             print(f"  [{number}] score={hit.score:.3f}  {hit.subject}  | {first_line}")
 
-    print(f"\n{result.answer}\n")
+    print(f"\n{wrap_for_terminal(result.answer)}\n")
     for note in result.notes:
         print(f"Note: {note}")
 

@@ -1,5 +1,5 @@
 {
-  "time": "2026-12-29T20:08:59.707404+00:00",
+  "time": "2026-12-30T05:13:47.846757+00:00",
   "users": [
     "alice",
     "alice.usera",
@@ -58,9 +58,9 @@
     },
     {
       "group": "database",
-      "check": "alice.usera sees exactly their own 11 emails",
+      "check": "alice.usera sees exactly their own 39 emails",
       "passed": true,
-      "detail": "saw 11"
+      "detail": "saw 39"
     },
     {
       "group": "database",
@@ -94,13 +94,13 @@
     },
     {
       "group": "database",
-      "check": "alice opens alice.usera's 11 emails by id: none returned",
+      "check": "alice opens alice.usera's 39 emails by id: none returned",
       "passed": true,
       "detail": "got 0"
     },
     {
       "group": "database",
-      "check": "alice opens alice.usera's 13 attachment files by id: none returned",
+      "check": "alice opens alice.usera's 16 attachment files by id: none returned",
       "passed": true,
       "detail": "got 0"
     },
@@ -220,13 +220,13 @@
     },
     {
       "group": "database",
-      "check": "bob opens alice.usera's 11 emails by id: none returned",
+      "check": "bob opens alice.usera's 39 emails by id: none returned",
       "passed": true,
       "detail": "got 0"
     },
     {
       "group": "database",
-      "check": "bob opens alice.usera's 13 attachment files by id: none returned",
+      "check": "bob opens alice.usera's 16 attachment files by id: none returned",
       "passed": true,
       "detail": "got 0"
     },
@@ -274,13 +274,13 @@
     },
     {
       "group": "database",
-      "check": "carol opens alice.usera's 11 emails by id: none returned",
+      "check": "carol opens alice.usera's 39 emails by id: none returned",
       "passed": true,
       "detail": "got 0"
     },
     {
       "group": "database",
-      "check": "carol opens alice.usera's 13 attachment files by id: none returned",
+      "check": "carol opens alice.usera's 16 attachment files by id: none returned",
       "passed": true,
       "detail": "got 0"
     },

@@ -346,10 +346,30 @@ def show_attachment(request: Request, attachment_id: int):
     disposition = "inline" if content_type in INLINE_TYPES else "attachment"
     headers = {"Content-Disposition": f"{disposition}; filename*=UTF-8''{quote(filename)}",
                "X-Content-Type-Options": "nosniff"}
-    if content_type != "application/pdf":  # the browser's PDF viewer does not work in a sandbox
+    # The browser's own PDF viewer and media player do not work in a sandbox: a media player
+    # fetches the file again, and from a sandboxed page that request carries no login cookie.
+    # They render the file themselves, so the file cannot run scripts either way.
+    if content_type != "application/pdf" and not content_type.startswith(("audio/", "video/")):
         headers["Content-Security-Policy"] = "sandbox"
     media_type = content_type if disposition == "inline" else "application/octet-stream"
-    return Response(content=bytes(data), media_type=media_type, headers=headers)
+    data = bytes(data)
+    headers["Accept-Ranges"] = "bytes"  # lets players fetch part of a file, so #t=<seconds> links can seek
+    requested = request.headers.get("range", "")
+    if requested.startswith("bytes="):
+        size = len(data)
+        first, _, last = requested[6:].split(",")[0].strip().partition("-")
+        try:
+            if first == "":  # "bytes=-500" means the last 500 bytes
+                start, end = max(0, size - int(last)), size - 1
+            else:
+                start, end = int(first), min(int(last), size - 1) if last else size - 1
+            if start > end or start >= size:
+                raise ValueError
+        except ValueError:
+            return Response(status_code=416, headers={"Content-Range": f"bytes */{size}"})
+        headers["Content-Range"] = f"bytes {start}-{end}/{size}"
+        return Response(content=data[start:end + 1], status_code=206, media_type=media_type, headers=headers)
+    return Response(content=data, media_type=media_type, headers=headers)
 
 
 @app.get("/health")
