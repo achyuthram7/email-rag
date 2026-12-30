@@ -46,7 +46,7 @@ flowchart LR
     DB --- S2
 ```
 
-Design decisions and their reasons are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md). Measured accuracy and performance are in [docs/EVALUATION.md](docs/EVALUATION.md).
+Design decisions and their reasons are in [docs/ARCHITECTURE.md](docs/ARCHITECTURE.md) ([PDF](docs/ARCHITECTURE.pdf)). Measured accuracy and performance are in [docs/EVALUATION.md](docs/EVALUATION.md) ([PDF](docs/EVALUATION.pdf)). Step-by-step demo commands are in [docs/DEMO.md](docs/DEMO.md).
 
 ## Requirements
 
@@ -79,7 +79,7 @@ HF_HUB_OFFLINE=0 python -c "from faster_whisper import WhisperModel; WhisperMode
 
 The embedding and reranking models download automatically on first use (about 530 MB). After that, set `HF_HUB_OFFLINE=1` in `.env` to run fully offline.
 
-Recommended Ollama settings (memory-saving, and keeping Mistral loaded between questions) are in [docs/DEMO.md](docs/DEMO.md#ollama-settings).
+Recommended Ollama settings (memory-saving, and keeping Mistral loaded between questions) are in [docs/DEMO.md](docs/DEMO.md#1-set-up-the-environment).
 
 ## Usage
 
